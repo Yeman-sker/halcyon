@@ -1,0 +1,28 @@
+package main
+
+var Tint vec4
+var Grain float
+
+func hashFrost(p vec2) float {
+	ix := uint(int(floor(p.x)) + 16384)
+	iy := uint(int(floor(p.y)) + 16384)
+	v := ix*2654435761 + iy*2246822519
+	v = (v ^ (v >> 15)) * 3266489917
+	v = v ^ (v >> 16)
+	return float(v&0xFFFF) / 65535.0
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	bg := backdropSample(pos)
+	rgb := mix(bg.rgb, Tint.rgb, Tint.a)
+
+	// Ultra-fine frosted mineral micro-grain
+	g := (hashFrost(floor(dst.xy)) - 0.5) * Grain
+	rgb += vec3(g)
+
+	// Crisp 1px top specular inner highlight (inset 0 1px 0 rgba(255,255,255,0.88))
+	topRim := (1.0 - smoothstep(0.0, 1.35, pos.y)) * 0.075
+	rgb += vec3(topRim)
+
+	return vec4(clamp(rgb, 0.0, 1.0), 1.0)
+}

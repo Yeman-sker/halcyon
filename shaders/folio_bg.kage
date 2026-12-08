@@ -1,0 +1,46 @@
+package main
+
+func hashFolio(p vec2) float {
+	ix := uint(int(floor(p.x)) + 32768)
+	iy := uint(int(floor(p.y)) + 32768)
+	v := ix*374761393 + iy*668265263
+	v = (v ^ (v >> 13)) * 1274126177
+	v = v ^ (v >> 16)
+	return float(v&0xFFFF) / 65535.0
+}
+
+func vnoiseFolio(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	u := f * f * (3.0 - 2.0*f)
+	a := hashFolio(i)
+	b := hashFolio(i + vec2(1, 0))
+	c := hashFolio(i + vec2(0, 1))
+	d := hashFolio(i + vec2(1, 1))
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y)
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	sz := max(rectSize(), vec2(1, 1))
+	uv := pos / sz
+
+	// Warm oat-linen hardcover paper gradient (#E2DFD7 -> #DFDCD4 -> #DBD7CE)
+	top := vec3(0.886, 0.875, 0.843)
+	mid := vec3(0.875, 0.863, 0.831)
+	bot := vec3(0.859, 0.843, 0.808)
+	col := mix(top, mid, smoothstep(0.0, 0.55, uv.y))
+	col = mix(col, bot, smoothstep(0.55, 1.0, uv.y))
+
+	// Centered misty glacier-blue halo behind the porcelain artifact
+	d := (pos - vec2(sz.x*0.50, sz.y*0.48)) / 360.0
+	halo := clamp(1.0-length(d)/0.78, 0.0, 1.0)
+	halo = halo * halo * (3.0 - 2.0*halo)
+	col = mix(col, vec3(0.486, 0.659, 0.957), halo*0.105)
+
+	// 2.5% subtle tactile cotton paper fiber grain
+	micro := (hashFolio(floor(dst.xy)) - 0.5) * 0.014
+	fiber := (vnoiseFolio(vec2(pos.x*0.14, pos.y*0.55)) - 0.5) * 0.009
+	col += vec3(micro + fiber)
+
+	return vec4(clamp(col, 0.0, 1.0), 1.0)
+}

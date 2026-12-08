@@ -1,0 +1,37 @@
+# Halcyon
+
+> 白瓷 × 冰川釉蓝磨砂玻璃 × 燕麦象牙棉纸风格的 macOS 原生个人健康与 60 天减脂管理应用，基于 [MyGo](https://github.com/egoist/mygo) 原生 Metal GPU UI 框架与 Kage 着色器构建。
+
+零 WebView、纯 Go（`CGO_ENABLED=0`）原生渲染，内嵌 4 幅成套白瓷与冰川蓝磨砂器物扉页图，采用**信息极简 + 右侧磨砂抽屉渐进披露**架构。完整设计规范见 [DESIGN.md](DESIGN.md)。
+
+## 核心亮点
+
+1. **左扉页 × 右主区的书册式双栏版式**
+   - 左扉页（392px）采用燕麦亚麻特种纸基（`shaders/folio_bg.kage`）与椭圆径向无缝羽化着色器（`shaders/folio_art.kage`），随四屏切换平滑交叉淡入白瓷羽镇纸、冰蓝波浪雕塑、磨砂水杯与白瓷沙漏。
+   - 右主区采用象牙手抄棉纸 + 冰川蓝空气光晕（`shaders/page_bg.kage`），配淡砚石板墨字阶（`#373B44`）与冰川釉蓝磨砂按钮，彻底告别高反差纯黑与杂乱绿/黄配色。
+2. **原生级微动效与流畅交互**
+   - 顶部悬浮磨砂胶囊导航（`今日 · 趋势 · 饮食 · 冲刺`）配备弹簧物理白色滑块，内嵌 28 枚正版 **Kubai Icons Duotone 逐层动态图标**（按 `<g data-l="N">` 预拆层缓存，悬停与点击触发克制的逐层旋转/跃出/掀盖微动效）；
+   - 右侧磨砂滑出抽屉（快速记餐、护小腿守则、身体自检、自定义记餐、控卡准则、周一空腹复盘、两阶段说明、**今日成果分享海报**）支持背景虚化遮罩点击与 `Esc` 优雅关闭；
+   - 热量/蛋白/饮水进度条与数字平滑缓动；首页 4 项指标悬停渐显 7 日均值/目标提示；趋势图支持指标切换平滑变形与鼠标悬停任意柱子实时跟随读数；`每日明细` 默认折叠点击平滑展开；饮食记录行悬停渐显删除按钮；支持一键导出或复制 `1200 × 1600` 竖版品牌分享海报 PNG（默认隐藏体重隐私开关）。
+3. **真实 Apple 健康同步与 iCloud 原子持久化**
+   - 自动读取、合并并监听 `~/Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/HealthSync/health-*.txt`（兼容 `sample\tSleep`）。
+   - 所有打卡与周复盘原子落盘至 `HealthSync/halcyon-journal.json`。
+
+## 快捷键
+
+- `⌘1` 今日 · `⌘2` 趋势 · `⌘3` 饮食 · `⌘4` 冲刺
+- `⌘E` 分享今日手账海报 · `⌘R` 同步 Apple 健康 · `Esc` 关闭当前抽屉
+
+## 构建与启动
+
+```bash
+# 运行全部单元测试与 UI 交互测试
+go test -count=1 -v ./...
+
+# 打包可双击运行的 macOS 原生应用包 build/Halcyon.app
+./scripts/build-app.sh
+open build/Halcyon.app
+
+# 开发模式直接运行
+./run.sh
+```

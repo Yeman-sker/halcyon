@@ -1,0 +1,47 @@
+package main
+
+func hashPage(p vec2) float {
+	ix := uint(int(floor(p.x)) + 40960)
+	iy := uint(int(floor(p.y)) + 40960)
+	v := ix*374761393 + iy*668265263
+	v = (v ^ (v >> 13)) * 1274126177
+	v = v ^ (v >> 16)
+	return float(v&0xFFFF) / 65535.0
+}
+
+func vnoisePage(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	u := f * f * (3.0 - 2.0*f)
+	a := hashPage(i)
+	b := hashPage(i + vec2(1, 0))
+	c := hashPage(i + vec2(0, 1))
+	d := hashPage(i + vec2(1, 1))
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y)
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	sz := max(rectSize(), vec2(1, 1))
+
+	// Airy ivory cotton paper base (#F2EFE9)
+	col := vec3(0.949, 0.937, 0.914)
+
+	// Upper-right glacial mist airwash: radial 580px at (92%, 4%)
+	dBlue := length(pos-vec2(sz.x*0.92, sz.y*0.04)) / 580.0
+	wBlue := clamp(1.0-dBlue/0.68, 0.0, 1.0)
+	wBlue = wBlue * wBlue * (3.0 - 2.0*wBlue)
+	col = mix(col, vec3(0.431, 0.612, 0.933), wBlue*0.15)
+
+	// Lower-left warm dawn glow: radial 460px at (10%, 95%)
+	dWarm := length(pos-vec2(sz.x*0.10, sz.y*0.95)) / 460.0
+	wWarm := clamp(1.0-dWarm/0.66, 0.0, 1.0)
+	wWarm = wWarm * wWarm * (3.0 - 2.0*wWarm)
+	col = mix(col, vec3(0.839, 0.698, 0.525), wWarm*0.095)
+
+	// Restrained 2.5% cotton paper fiber micro-grain
+	micro := (hashPage(floor(dst.xy)) - 0.5) * 0.013
+	fiber := (vnoisePage(vec2(pos.x*0.13, pos.y*0.52)) - 0.5) * 0.008
+	col += vec3(micro + fiber)
+
+	return vec4(clamp(col, 0.0, 1.0), 1.0)
+}

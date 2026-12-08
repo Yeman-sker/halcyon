@@ -1,0 +1,45 @@
+package main
+
+var Opacity float
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	sz := max(rectSize(), vec2(1, 1))
+	imgSz := max(image0Size(), vec2(1, 1))
+
+	// Object-fit: cover sampling from the embedded 896x1200 folio artifact
+	rectAspect := sz.x / sz.y
+	imgAspect := imgSz.x / imgSz.y
+	uv := pos / sz
+
+	var srcUV vec2
+	if imgAspect > rectAspect {
+		scale := rectAspect / imgAspect
+		srcUV = vec2((uv.x-0.5)*scale+0.5, uv.y)
+	} else {
+		scale := imgAspect / rectAspect
+		srcUV = vec2(uv.x, (uv.y-0.5)*scale+0.5)
+	}
+
+	tex := image0Sample(srcUV * imgSz)
+
+	// Seamless elliptical radial feather mask matching CSS:
+	// radial-gradient(ellipse 52% 48% at 50% 51%, 1.0 36%, 0.82 54%, 0.0 82%)
+	rel := vec2((uv.x-0.50)/0.52, (uv.y-0.51)/0.48)
+	r := length(rel)
+
+	var mask float
+	if r <= 0.36 {
+		mask = 1.0
+	} else if r <= 0.54 {
+		t := (r - 0.36) / (0.54 - 0.36)
+		mask = mix(1.0, 0.82, t*t*(3.0-2.0*t))
+	} else if r < 0.82 {
+		t := (r - 0.54) / (0.82 - 0.54)
+		mask = mix(0.82, 0.0, t*t*(3.0-2.0*t))
+	} else {
+		mask = 0.0
+	}
+
+	a := clamp(mask*Opacity, 0.0, 1.0)
+	return vec4(tex.rgb*a, a)
+}

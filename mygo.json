@@ -1,0 +1,12 @@
+{
+  "name": "Halcyon",
+  "slug": "halcyon",
+  "identifier": "com.halcyon.journal",
+  "version": "0.1.0",
+  "icon": "resources/icon.png",
+  "out": "build",
+  "macos": {
+    "minimumSystemVersion": "13.0",
+    "signingIdentity": "-"
+  }
+}

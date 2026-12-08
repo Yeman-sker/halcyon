@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Halcyon · v3 极简纸质磨砂四屏原型（信息减负 + 隐藏式披露）</title>
+<style>
+  :root {
+    --desk: #D4D0C8;
+    --folio: #DFDCD4;
+    --page: #F2EFE9;
+    --glass: rgba(252, 250, 246, 0.72);
+    --glass-strong: rgba(254, 253, 250, 0.92);
+    --well: rgba(25, 28, 36, 0.038);
+    --well-hover: rgba(25, 28, 36, 0.068);
+
+    --line: rgba(25, 28, 36, 0.075);
+    --line-strong: rgba(25, 28, 36, 0.14);
+    --hl: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    --shadow-sm: 0 1px 3px rgba(20, 24, 34, 0.06);
+    --shadow-card: 0 1px 2px rgba(20, 24, 34, 0.03), 0 12px 28px -16px rgba(20, 24, 34, 0.09);
+    --shadow-pop: 0 8px 32px -6px rgba(18, 22, 34, 0.16), 0 1px 3px rgba(18, 22, 34, 0.06);
+    --shadow-win: 0 3px 10px rgba(18, 20, 26, 0.06), 0 34px 80px -22px rgba(18, 20, 26, 0.22);
+
+    /* Soft Ink Scale — ZERO harsh pure black, harmonious slate-charcoal ink */
+    --ink-1: #373B44;
+    --ink-2: #666B76;
+    --ink-3: #9297A2;
+    --ink-4: #B8BCC5;
+
+    /* Zero-Black, Zero-Green Glazed Porcelain & Misty Cobalt Palette */
+    --accent: #4D7AD6;
+    --accent-hover: #416EC9;
+    --accent-deep: #3B64B8;
+    --cobalt: #4A78D4;
+    --cobalt-soft: rgba(74, 120, 212, 0.10);
+    --cobalt-tint: rgba(74, 120, 212, 0.13);
+    --cobalt-border: rgba(74, 120, 212, 0.22);
+    --cobalt-grad: linear-gradient(90deg, #5685DF 0%, #89B2F7 100%);
+    --indigo-grad: linear-gradient(90deg, #6E7EE3 0%, #A3AEF7 100%);
+    --amber: #C08644;
+    --danger: #CF4C43;
+    --danger-soft: rgba(207, 76, 67, 0.085);
+    --danger-line: rgba(207, 76, 67, 0.24);
+
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --serif: "New York", "Iowan Old Style", "Songti SC", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--desk);
+    color: var(--ink-1);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  .window {
+    width: 1280px;
+    height: 800px;
+    border-radius: 18px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 392px 1fr;
+    position: relative;
+    border: 1px solid rgba(25, 28, 36, 0.13);
+    box-shadow: var(--shadow-win);
+    background: var(--page);
+  }
+
+  /* Subtle tactile cotton paper fiber grain */
+  .window::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 40;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 210px 210px;
+  }
+
+  /* =========================================================
+     LEFT FOLIO SPINE — Ultra Quiet Hardcover Paper
+     ========================================================= */
+  .folio {
+    background:
+      radial-gradient(360px circle at 50% 48%, rgba(124, 168, 244, 0.12), transparent 70%),
+      linear-gradient(180deg, #E2DFD7 0%, var(--folio) 55%, #DBD7CE 100%);
+    border-right: 1px solid rgba(25, 28, 36, 0.085);
+    padding: 22px 30px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    z-index: 2;
+  }
+
+  .folio-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .lights { display: inline-flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; display: block; border: 0.5px solid rgba(0,0,0,0.12); }
+  .lights .r { background: #ED6A5E; }
+  .lights .y { background: #F4BF4F; }
+  .lights .g { background: #61C554; }
+
+  .folio-day {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+    letter-spacing: 0.03em;
+  }
+
+  .wordmark {
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    margin-top: 20px;
+    color: var(--ink-1);
+    line-height: 1;
+  }
+
+  .folio-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 -22px;
+    position: relative;
+  }
+  .folio-art {
+    width: 376px;
+    height: 440px;
+    object-fit: cover;
+    display: none;
+    -webkit-mask-image: radial-gradient(ellipse 52% 48% at 50% 51%, #000 36%, rgba(0,0,0,0.82) 54%, transparent 82%);
+    mask-image: radial-gradient(ellipse 52% 48% at 50% 51%, #000 36%, rgba(0,0,0,0.82) 54%, transparent 82%);
+    pointer-events: none;
+  }
+  .folio-art.active { display: block; }
+
+  .folio-foot {
+    display: none;
+    padding-top: 16px;
+    border-top: 1px solid rgba(25, 28, 36, 0.08);
+  }
+  .folio-foot.active { display: block; }
+
+  .f-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .f-big { font-size: 23px; font-weight: 500; letter-spacing: -0.025em; color: var(--ink-1); }
+  .f-big span { font-size: 12.5px; font-weight: 400; color: var(--ink-3); margin-left: 3px; }
+  .f-meta { font-size: 11.5px; color: var(--ink-3); }
+
+  .ruler {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    height: 16px;
+    margin: 12px 0 10px;
+  }
+  .ruler i { display: block; width: 1px; height: 6px; background: rgba(25, 28, 36, 0.16); }
+  .ruler i.m { height: 12px; background: rgba(25, 28, 36, 0.34); }
+  .ruler i.now { width: 2.5px; height: 16px; background: var(--cobalt); border-radius: 1px; }
+
+  /* =========================================================
+     RIGHT EDITORIAL PAGE — Airy Ivory Cotton + Glacial Mist
+     ========================================================= */
+  .page {
+    background:
+      radial-gradient(580px circle at 92% 4%, rgba(110, 156, 238, 0.15), transparent 65%),
+      radial-gradient(460px circle at 10% 95%, rgba(214, 178, 134, 0.095), transparent 64%),
+      var(--page);
+    padding: 20px 44px 28px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 2;
+    min-width: 0;
+  }
+
+  /* Minimal Top Chrome */
+  .chrome {
+    height: 42px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .chrome-date {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .nav {
+    display: inline-flex;
+    background: rgba(252, 250, 246, 0.62);
+    backdrop-filter: blur(22px) saturate(1.2);
+    -webkit-backdrop-filter: blur(22px) saturate(1.2);
+    border: 1px solid rgba(25, 28, 36, 0.08);
+    box-shadow: var(--hl), 0 4px 18px -8px rgba(20, 24, 34, 0.09);
+    padding: 3.5px;
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .nav button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 5.5px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .nav button:hover { color: var(--ink-1); }
+  .nav button.active {
+    background: #FFFFFF;
+    color: var(--ink-1);
+    box-shadow: var(--shadow-sm);
+  }
+  .chrome-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Interactive Status Pill (Click to open hidden Body Check popover) */
+  .status-btn {
+    border: 1px solid rgba(59, 110, 214, 0.18);
+    background: var(--cobalt-soft);
+    color: var(--cobalt);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .status-btn::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cobalt);
+  }
+  .status-btn:hover { background: rgba(59, 110, 214, 0.15); }
+  .status-btn.danger {
+    color: var(--danger);
+    background: var(--danger-soft);
+    border-color: var(--danger-line);
+  }
+  .status-btn.danger::before { background: var(--danger); }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.68);
+    color: var(--ink-2);
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .icon-btn:hover { background: #FFFFFF; color: var(--ink-1); }
+
+  /* Buttons — Soft Frosted Porcelain Glaze (NO harsh black blocks) */
+  .btn-dark {
+    border: 1px solid rgba(74, 120, 212, 0.28);
+    background: linear-gradient(180deg, rgba(84, 130, 222, 0.90) 0%, rgba(70, 115, 206, 0.92) 100%);
+    color: #FBFBFD;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 14px;
+    border-radius: 9px;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 3px 10px -4px rgba(74, 120, 212, 0.36);
+    transition: all 0.15s ease;
+  }
+  .btn-dark:hover { background: var(--accent-hover); }
+
+  .btn-soft-accent {
+    border: 1px solid var(--cobalt-border);
+    background: var(--cobalt-tint);
+    color: var(--accent-deep);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn-soft-accent:hover { background: rgba(74, 120, 212, 0.19); }
+
+  .btn-ghost {
+    border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.65);
+    color: var(--ink-1);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .btn-ghost:hover { background: #FFFFFF; }
+
+  .btn-link {
+    border: none;
+    background: transparent;
+    color: var(--ink-3);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: color 0.15s ease;
+  }
+  .btn-link:hover { color: var(--cobalt); }
+
+  /* Subtle Glass Card */
+  .card {
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.12);
+    -webkit-backdrop-filter: blur(22px) saturate(1.12);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--hl), var(--shadow-card);
+  }
+
+  /* Views */
+  .view { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .view.active { display: flex; }
+
+  /* Slim Alert Strip (only when redline active) */
+  .alert-strip {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 14px;
+    border-radius: 11px;
+    background: rgba(253, 241, 240, 0.9);
+    border: 1px solid var(--danger-line);
+    margin-bottom: 18px;
+    font-size: 12.5px;
+    color: var(--danger);
+    font-weight: 500;
+  }
+  .alert-strip.visible { display: flex; }
+
+  /* =========================================================
+     VIEW 1: TODAY — Ultra Clean, Generous Breathing Room
+     ========================================================= */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    padding: 6px 0 26px;
+    border-bottom: 1px solid var(--line);
+  }
+  .kpi-item { position: relative; cursor: default; }
+  .kpi-k { font-size: 12px; color: var(--ink-3); font-weight: 500; }
+  .kpi-v {
+    font-size: 32px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    color: var(--ink-1);
+    margin-top: 6px;
+    line-height: 1;
+  }
+  .kpi-v.blue { color: var(--cobalt); }
+  .kpi-v small { font-size: 13px; font-weight: 400; color: var(--ink-3); margin-left: 4px; }
+
+  /* Hidden hover tooltip on KPI items */
+  .kpi-tip {
+    position: absolute;
+    left: 0;
+    bottom: -22px;
+    font-size: 11px;
+    color: var(--ink-3);
+    opacity: 0;
+    transition: opacity 0.16s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .kpi-item:hover .kpi-tip { opacity: 1; }
+
+  .today-split {
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 36px;
+    margin-top: 28px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .block-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink-1);
+  }
+
+  /* Ultra-clean Progress Stack */
+  .prog-stack { display: flex; flex-direction: column; gap: 22px; }
+  .prog-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 9px;
+  }
+  .prog-name { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+  .prog-right { display: inline-flex; align-items: center; gap: 8px; }
+  .prog-val { font-size: 14px; font-weight: 600; color: var(--ink-1); }
+  .prog-val span { font-size: 12.5px; font-weight: 400; color: var(--ink-3); }
+
+  .mini-step {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    background: rgba(255,255,255,0.75);
+    color: var(--ink-1);
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .mini-step.fill {
+    background: var(--cobalt-tint);
+    color: var(--accent-deep);
+    border-color: var(--cobalt-border);
+    font-weight: 600;
+  }
+
+  .track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(25, 28, 36, 0.068);
+    position: relative;
+  }
+  .fill-bar {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--cobalt-grad);
+    transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fill-bar.indigo { background: var(--indigo-grad); }
+  .tick-mark {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 1.5px;
+    background: rgba(25, 28, 36, 0.28);
+    border-radius: 1px;
+  }
+
+  .quiet-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 28px;
+  }
+
+  /* Today Routine Card (Clean, Zero Wall-of-Text) */
+  .routine-box {
+    padding: 20px 22px;
+  }
+  .routine-hero {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink-1);
+  }
+  .routine-sub {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-top: 4px;
+  }
+
+  .check-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .chk {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    color: var(--ink-1);
+    cursor: pointer;
+    user-select: none;
+  }
+  .chk-l { display: inline-flex; align-items: center; gap: 11px; }
+  .chk-box {
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    border: 1.25px solid var(--line-strong);
+    background: rgba(255,255,255,0.85);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    transition: all 0.15s ease;
+  }
+  .chk.done .chk-box { background: var(--cobalt); border-color: var(--cobalt); color: #FFF; }
+  .chk.done .chk-t { color: var(--ink-3); text-decoration: line-through; }
+  .chk-meta { font-size: 11.5px; color: var(--ink-3); }
+
+  /* Ultra-minimal Footer Strip */
+  .foot-strip {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--well);
+    padding: 3px;
+    border-radius: 9px;
+    gap: 2px;
+  }
+  .seg button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 4.5px 12px;
+    border-radius: 6.5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .seg button.active {
+    background: #FFFFFF;
+    color: var(--ink-1);
+    box-shadow: var(--shadow-sm);
+  }
+  .seg button.active.warn { color: var(--danger); }
+
+  /* =========================================================
+     VIEW 2: TRENDS — Gallery Chart + Collapsible Details
+     ========================================================= */
+  .view-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  .view-title { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink-1); }
+
+  .summary-row {
+    display: flex;
+    gap: 44px;
+    margin-bottom: 20px;
+  }
+  .sum-k { font-size: 11.5px; color: var(--ink-3); }
+  .sum-v { font-size: 26px; font-weight: 500; letter-spacing: -0.025em; margin-top: 3px; color: var(--ink-1); }
+  .sum-v small { font-size: 12.5px; font-weight: 400; color: var(--ink-3); margin-left: 3px; }
+
+  .chart-panel {
+    padding: 26px 28px 22px;
+    margin-bottom: 18px;
+  }
+  .trend-svg { width: 100%; height: 260px; display: block; overflow: visible; }
+
+  /* Collapsible Detail Disclosure */
+  .disclosure-bar {
+    padding: 13px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+  }
+  .disclosure-body {
+    display: none;
+    padding: 0 18px 14px;
+  }
+  .disclosure-body.open { display: block; }
+
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .mini-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-3);
+    padding: 6px 6px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mini-table td {
+    padding: 8px 6px;
+    border-bottom: 1px solid rgba(25,28,36,0.045);
+    color: var(--ink-2);
+  }
+  .mini-table tr:last-child td { border-bottom: none; }
+
+  /* =========================================================
+     VIEW 3: NOURISH — Minimal Presets + Quiet Ledger
+     ========================================================= */
+  .preset-3col {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .preset-tile {
+    text-align: left;
+    border: 1px solid var(--line);
+    background: var(--glass);
+    border-radius: 13px;
+    padding: 14px 16px;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: var(--hl);
+    transition: all 0.16s ease;
+  }
+  .preset-tile:hover {
+    background: #FFFFFF;
+    border-color: rgba(59, 110, 214, 0.3);
+    transform: translateY(-1px);
+  }
+  .pt-name { font-size: 13.5px; font-weight: 600; color: var(--ink-1); }
+  .pt-num { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+
+  .ledger-wrap {
+    padding: 18px 22px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .ledger-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 8px;
+    overflow-y: auto;
+  }
+  .ledger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 2px;
+    border-bottom: 1px solid rgba(25, 28, 36, 0.055);
+  }
+  .ledger-row:last-child { border-bottom: none; }
+  .ledger-del {
+    opacity: 0;
+    border: none;
+    background: transparent;
+    color: var(--ink-3);
+    font-size: 15px;
+    cursor: pointer;
+    padding: 2px 6px;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+  .ledger-row:hover .ledger-del { opacity: 1; }
+  .ledger-del:hover { color: var(--danger); }
+
+  /* =========================================================
+     VIEW 4: SPRINT — Full-Width Weight Curve + Hidden Entry Drawer
+     ========================================================= */
+  .sprint-nums {
+    display: flex;
+    gap: 52px;
+    padding: 4px 0 24px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 22px;
+  }
+  .sprint-chart-card {
+    padding: 24px 26px 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  /* =========================================================
+     HIDDEN FLOATING POPOVERS & SLIDE-OVER DRAWERS
+     ========================================================= */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(24, 26, 32, 0.12);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 25;
+    display: none;
+  }
+  .scrim.open { display: block; }
+
+  .drawer {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: 340px;
+    background: var(--glass-strong);
+    backdrop-filter: blur(32px) saturate(1.2);
+    -webkit-backdrop-filter: blur(32px) saturate(1.2);
+    border: 1px solid rgba(25, 28, 36, 0.1);
+    border-radius: 16px;
+    box-shadow: var(--hl), var(--shadow-pop);
+    z-index: 30;
+    padding: 22px 24px;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .drawer.open { display: flex; }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+  .drawer-title { font-size: 15px; font-weight: 600; color: var(--ink-1); }
+
+  .drawer-sec { margin-bottom: 16px; }
+  .drawer-k { font-size: 11.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 8px; }
+  .drawer-p { font-size: 12.5px; color: var(--ink-2); line-height: 1.65; }
+
+  .input {
+    width: 100%;
+    border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink-1);
+    outline: none;
+    margin-bottom: 9px;
+  }
+  .input:focus { border-color: var(--cobalt); background: #FFFFFF; }
+</style>
+</head>
+<body>
+
+<div class="window" id="appWin">
+
+  <!-- ==================== LEFT FOLIO ==================== -->
+  <aside class="folio">
+    <div>
+      <div class="folio-top">
+        <div class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+        <span class="folio-day tnum" id="folioTag">01 / 60</span>
+      </div>
+      <div class="wordmark">Halcyon</div>
+    </div>
+
+    <div class="folio-stage">
+      <img class="folio-art active" data-art="today" src="./assets/norm-folio-1-today.jpg" alt="Porcelain feather" />
+      <img class="folio-art" data-art="trends" src="./assets/norm-folio-2-trends.jpg" alt="Porcelain wave" />
+      <img class="folio-art" data-art="log" src="./assets/norm-folio-3-log.jpg" alt="Frosted glass tumbler" />
+      <img class="folio-art" data-art="sprint" src="./assets/norm-folio-4-sprint.jpg" alt="Porcelain hourglass" />
+    </div>
+
+    <!-- Foot 1: Today -->
+    <div class="folio-foot active" data-foot="today">
+      <div class="f-row">
+        <div class="f-big tnum">80.0<span>→ 70 kg</span></div>
+        <span class="f-meta">第一阶段</span>
+      </div>
+      <div class="ruler">
+        <i class="now"></i><i></i><i></i><i></i><i></i>
+        <i class="m"></i><i></i><i></i><i></i><i></i>
+        <i class="m"></i><i></i><i></i><i></i><i></i>
+        <i class="m"></i><i></i><i></i><i></i><i></i>
+        <i class="m"></i><i></i><i></i><i></i><i></i>
+        <i class="m"></i>
+      </div>
+      <div class="f-row"><span class="f-meta">Apple 健康 · 21:06</span><span class="f-meta tnum">剩 59 天</span></div>
+    </div>
+
+    <!-- Foot 2: Trends -->
+    <div class="folio-foot" data-foot="trends">
+      <div class="f-row">
+        <div class="f-big tnum">61.6k<span>步 / 7日</span></div>
+        <span class="f-meta" style="color:var(--cobalt);">峰 20.3k</span>
+      </div>
+      <div class="f-row" style="margin-top:10px;"><span class="f-meta">12-02 — 12-08</span><span class="f-meta">iCloud 同步</span></div>
+    </div>
+
+    <!-- Foot 3: Hydration -->
+    <div class="folio-foot" data-foot="log">
+      <div class="f-row" style="margin-bottom:8px;">
+        <div class="f-big tnum"><em data-bind="water" style="font-style:normal;">1750</em><span>/ 3000 ml</span></div>
+        <span class="f-meta tnum" style="color:var(--cobalt);font-weight:600;" data-bind="waterPct">58%</span>
+      </div>
+      <div class="track" style="margin-bottom:12px;"><div class="fill-bar" data-bar="water" style="width:58%;"></div></div>
+      <div class="f-row">
+        <button class="btn-ghost" style="padding:4.5px 10px;" data-water="-250">−250</button>
+        <button class="btn-soft-accent" style="padding:5px 12px;" data-water="250">+250 ml</button>
+      </div>
+    </div>
+
+    <!-- Foot 4: Sprint -->
+    <div class="folio-foot" data-foot="sprint">
+      <div class="f-row">
+        <div class="f-big tnum">75.0<span>kg 解锁</span></div>
+        <span class="f-meta" style="color:var(--amber);">距二阶段 5.0</span>
+      </div>
+      <div class="f-row" style="margin-top:10px;"><span class="f-meta">周一空腹称重</span><span class="f-meta">2027-02-05</span></div>
+    </div>
+  </aside>
+
+  <!-- ==================== RIGHT EDITORIAL PAGE ==================== -->
+  <main class="page">
+    <header class="chrome">
+      <div class="chrome-date">12 月 8 日 · 周二</div>
+      <nav class="nav" id="mainNav">
+        <button class="active" data-tab="today">今日</button>
+        <button data-tab="trends">趋势</button>
+        <button data-tab="log">饮食</button>
+        <button data-tab="sprint">冲刺</button>
+      </nav>
+      <div class="chrome-right">
+        <button class="status-btn" id="statusPill" title="点击打开身体自检">平稳</button>
+        <button class="icon-btn" id="syncIconBtn" title="同步 Apple 健康">↻</button>
+      </div>
+    </header>
+
+    <div class="alert-strip" id="alertStrip">
+      <span id="alertText">触发安全红线 · 建议停练 2 天或加碳水 200 kcal</span>
+      <button class="btn-link" style="color:var(--danger);" id="openBodyFromAlert">查看 ↗</button>
+    </div>
+
+    <!-- ==================== SCREEN 1: TODAY ==================== -->
+    <section class="view active" data-view="today">
+      <!-- 4 Quiet Numbers (hover reveals secondary details) -->
+      <div class="kpi-row">
+        <div class="kpi-item">
+          <div class="kpi-k">步数</div>
+          <div class="kpi-v tnum">8,902</div>
+          <div class="kpi-tip tnum">7日均 8,802 · 峰 20,378</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-k">活动能量</div>
+          <div class="kpi-v blue tnum">289<small>kcal</small></div>
+          <div class="kpi-tip tnum">目标 500–700 kcal</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-k">距离</div>
+          <div class="kpi-v tnum">6.21<small>km</small></div>
+          <div class="kpi-tip">Apple 健康今日汇总</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-k">爬楼</div>
+          <div class="kpi-v tnum">2<small>层</small></div>
+          <div class="kpi-tip">周二爬楼日 · 只上不下</div>
+        </div>
+      </div>
+
+      <div class="today-split">
+        <!-- Left: 3 Minimal Bars + Hidden Quick Log trigger -->
+        <div style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div class="block-head">
+              <span class="block-title">今日节律</span>
+              <button class="btn-link" data-drawer="meals">已记 <span data-bind="mealCount" class="tnum">2</span> 餐 ↗</button>
+            </div>
+            <div class="prog-stack">
+              <div>
+                <div class="prog-top">
+                  <span class="prog-name">热量</span>
+                  <span class="prog-val tnum"><em data-bind="cal" style="font-style:normal;">1000</em> <span>/ 1600</span></span>
+                </div>
+                <div class="track">
+                  <div class="fill-bar" data-bar="cal" style="width:62.5%;"></div>
+                  <div class="tick-mark" style="left:87.5%;" title="底线 1400"></div>
+                </div>
+              </div>
+              <div>
+                <div class="prog-top">
+                  <span class="prog-name">蛋白</span>
+                  <span class="prog-val tnum"><em data-bind="pro" style="font-style:normal;">64</em> <span>/ 120 g</span></span>
+                </div>
+                <div class="track"><div class="fill-bar indigo" data-bar="pro" style="width:53%;"></div></div>
+              </div>
+              <div>
+                <div class="prog-top">
+                  <span class="prog-name">饮水</span>
+                  <span class="prog-right">
+                    <span class="prog-val tnum"><em data-bind="water" style="font-style:normal;">1750</em> <span>/ 3000</span></span>
+                    <button class="mini-step" data-water="-250">−</button>
+                    <button class="mini-step fill" data-water="250">+</button>
+                  </span>
+                </div>
+                <div class="track"><div class="fill-bar" data-bar="water" style="width:58%;"></div></div>
+              </div>
+            </div>
+
+            <div class="quiet-actions">
+              <button class="btn-dark" data-drawer="meals">+ 记一餐</button>
+              <button class="btn-ghost" data-water="250">+250 ml</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Today Routine Card (Details tucked in hidden drawer) -->
+        <div>
+          <div class="block-head">
+            <span class="block-title">周二课表</span>
+            <button class="btn-link" data-drawer="rules">护小腿守则 ⓘ</button>
+          </div>
+          <div class="card routine-box">
+            <div class="routine-hero">爬楼 30m + 排酸 25m</div>
+            <div class="routine-sub">只上不下 · 电梯下楼 · 穿缓震鞋</div>
+
+            <div class="check-group" id="todayChecks">
+              <label class="chk"><span class="chk-l"><span class="chk-box"></span><span class="chk-t">有氧课表</span></span><span class="chk-meta">55 min</span></label>
+              <label class="chk"><span class="chk-l"><span class="chk-box"></span><span class="chk-t">小腿拉伸</span></span><span class="chk-meta">30s × 2</span></label>
+              <label class="chk done"><span class="chk-l"><span class="chk-box">✓</span><span class="chk-t">睡前保肌</span></span><span class="chk-meta">15 min</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minimal Bottom Strip -->
+      <div class="foot-strip">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <button class="btn-link" data-drawer="body" style="color:var(--ink-2);">睡眠 <strong class="tnum" style="color:var(--ink-1);margin-left:3px;" data-bind="sleep">7.5h</strong></button>
+          <span style="color:var(--ink-4);">·</span>
+          <div class="seg" id="calfSeg">
+            <button class="active" data-calf="ok">正常</button>
+            <button data-calf="sore">酸胀</button>
+            <button data-calf="pain">刺痛</button>
+          </div>
+        </div>
+        <button class="btn-link" data-drawer="body">身体自检 ↗</button>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: TRENDS ==================== -->
+    <section class="view" data-view="trends">
+      <div class="view-head">
+        <h1 class="view-title">七日节律</h1>
+        <div class="seg" id="metricTabs">
+          <button class="active" data-metric="steps">步数</button>
+          <button data-metric="cal">能量</button>
+          <button data-metric="dist">距离</button>
+          <button data-metric="flights">爬楼</button>
+        </div>
+      </div>
+
+      <div class="card chart-panel">
+        <div class="summary-row">
+          <div><div class="sum-k">日均</div><div class="sum-v tnum" id="sAvg">8,802<small>步</small></div></div>
+          <div><div class="sum-k">累计</div><div class="sum-v tnum" id="sSum">61,613<small>步</small></div></div>
+          <div><div class="sum-k">峰值</div><div class="sum-v tnum" id="sMax" style="color:var(--cobalt);">20,378<small>12-05</small></div></div>
+        </div>
+        <svg class="trend-svg" id="trendSvg" viewBox="0 0 740 250"></svg>
+      </div>
+
+      <!-- Hidden Collapsible 7-Day Details -->
+      <div class="card">
+        <div class="disclosure-bar" id="toggleDetails">
+          <span style="font-size:13px;font-weight:500;color:var(--ink-1);">每日明细</span>
+          <span style="font-size:12px;color:var(--ink-3);" id="detailArrow">展开 ▾</span>
+        </div>
+        <div class="disclosure-body" id="detailBody">
+          <table class="mini-table tnum">
+            <thead><tr><th>日期</th><th>步数</th><th>距离</th><th>能量</th><th>爬楼</th></tr></thead>
+            <tbody>
+              <tr><td style="color:var(--ink-1);font-weight:500;">12-08</td><td>8,902</td><td>6.21 km</td><td style="color:var(--cobalt);font-weight:600;">289</td><td>2</td></tr>
+              <tr><td>12-07</td><td>6,289</td><td>4.60 km</td><td>215</td><td>4</td></tr>
+              <tr><td>12-06</td><td>6,366</td><td>4.35 km</td><td>189</td><td>0</td></tr>
+              <tr><td style="color:var(--ink-1);font-weight:500;">12-05</td><td>20,378</td><td>13.07 km</td><td style="color:var(--cobalt);font-weight:600;">490</td><td>8</td></tr>
+              <tr><td style="color:var(--ink-1);font-weight:500;">12-04</td><td>10,910</td><td>7.86 km</td><td style="color:var(--cobalt);font-weight:600;">328</td><td>11</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: NOURISH ==================== -->
+    <section class="view" data-view="log">
+      <div class="view-head">
+        <h1 class="view-title">饮食</h1>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button class="btn-link" data-drawer="dietRules">控卡准则 ⓘ</button>
+          <button class="btn-dark" data-drawer="customMeal">+ 自定义</button>
+        </div>
+      </div>
+
+      <div class="preset-3col">
+        <button class="preset-tile" data-meal="早餐,标准早餐,400,22"><div class="pt-name">标准早餐</div><div class="pt-num tnum">400 kcal · 22g</div></button>
+        <button class="preset-tile" data-meal="午餐,211 午餐,600,42"><div class="pt-name">211 午餐</div><div class="pt-num tnum">600 kcal · 42g</div></button>
+        <button class="preset-tile" data-meal="晚餐,高蛋白晚餐,450,45"><div class="pt-name">高蛋白晚餐</div><div class="pt-num tnum">450 kcal · 45g</div></button>
+        <button class="preset-tile" data-meal="加餐,即食鸡胸,150,28"><div class="pt-name">即食鸡胸</div><div class="pt-num tnum">150 kcal · 28g</div></button>
+        <button class="preset-tile" data-meal="加餐,蛋白粉,120,24"><div class="pt-name">蛋白粉</div><div class="pt-num tnum">120 kcal · 24g</div></button>
+        <button class="preset-tile" data-meal="饮品,纯黑咖啡,5,0"><div class="pt-name">纯黑咖啡</div><div class="pt-num tnum">5 kcal · 0g</div></button>
+      </div>
+
+      <div class="card ledger-wrap">
+        <div class="block-head" style="margin-bottom:6px;">
+          <span class="block-title">今日记录</span>
+          <span class="tnum" style="font-size:12.5px;color:var(--ink-2);"><strong style="color:var(--ink-1);" data-bind="cal">1000</strong> / 1600 kcal · <strong style="color:var(--cobalt);" data-bind="pro">64</strong> g</span>
+        </div>
+        <div class="ledger-list" id="ledgerList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: SPRINT ==================== -->
+    <section class="view" data-view="sprint">
+      <div class="view-head">
+        <h1 class="view-title">六十日冲刺</h1>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button class="btn-link" data-drawer="stageRules">阶段说明 ⓘ</button>
+          <button class="btn-dark" data-drawer="weightEntry">+ 记体重</button>
+        </div>
+      </div>
+
+      <div class="sprint-nums">
+        <div><div class="sum-k">当前</div><div class="sum-v tnum" id="spCur">80.0<small>kg</small></div></div>
+        <div><div class="sum-k">目标</div><div class="sum-v tnum" style="color:var(--cobalt);">70–72<small>kg</small></div></div>
+        <div><div class="sum-k">剩余</div><div class="sum-v tnum">59<small>天</small></div></div>
+        <div><div class="sum-k">BMI</div><div class="sum-v tnum" id="spBmi">27.7</div></div>
+      </div>
+
+      <div class="card sprint-chart-card">
+        <div class="block-head" style="margin-bottom:14px;">
+          <span class="block-title">周一空腹曲线</span>
+          <span style="font-size:11.5px;color:var(--ink-3);">75 kg 解锁二阶段</span>
+        </div>
+        <svg id="weightSvg" viewBox="0 0 740 340" style="width:100%;flex:1;min-height:320px;display:block;"></svg>
+      </div>
+
+      <div class="f-row" style="padding:0 4px;">
+        <span class="f-meta tnum" id="latestWeightLine">初始 · 2026-12-08 · 80.0 kg</span>
+        <button class="btn-link" data-drawer="weightEntry">全部里程碑 ↗</button>
+      </div>
+    </section>
+
+    <!-- ==================== HIDDEN SLIDE-OVER DRAWERS ==================== -->
+    <div class="scrim" id="scrim"></div>
+
+    <!-- Drawer: Quick Meals -->
+    <div class="drawer" id="drawer-meals">
+      <div>
+        <div class="drawer-head"><span class="drawer-title">快速记餐</span><button class="icon-btn close-drawer">×</button></div>
+        <div class="drawer-sec">
+          <div class="drawer-k">点选预设</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="preset-tile" style="padding:10px 12px;" data-meal="早餐,标准早餐,400,22"><div class="pt-name" style="font-size:12.5px;">标准早餐</div><div class="pt-num tnum">400 · 22g</div></button>
+            <button class="preset-tile" style="padding:10px 12px;" data-meal="午餐,211 午餐,600,42"><div class="pt-name" style="font-size:12.5px;">211 午餐</div><div class="pt-num tnum">600 · 42g</div></button>
+            <button class="preset-tile" style="padding:10px 12px;" data-meal="晚餐,高蛋白晚餐,450,45"><div class="pt-name" style="font-size:12.5px;">高蛋白晚餐</div><div class="pt-num tnum">450 · 45g</div></button>
+            <button class="preset-tile" style="padding:10px 12px;" data-meal="加餐,即食鸡胸,150,28"><div class="pt-name" style="font-size:12.5px;">即食鸡胸</div><div class="pt-num tnum">150 · 28g</div></button>
+          </div>
+        </div>
+        <div class="drawer-sec">
+          <div class="drawer-k">已记清单</div>
+          <div id="drawerMealList" style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;"></div>
+        </div>
+      </div>
+      <button class="btn-dark close-drawer" style="width:100%;">完成</button>
+    </div>
+
+    <!-- Drawer: Calf Protection & Routine Guide -->
+    <div class="drawer" id="drawer-rules">
+      <div>
+        <div class="drawer-head"><span class="drawer-title">周二课表与护小腿守则</span><button class="icon-btn close-drawer">×</button></div>
+        <div class="drawer-sec">
+          <div class="drawer-k">55 分钟节奏</div>
+          <p class="drawer-p">1. 跑前热身 5 min：活动脚踝、勾脚尖走、慢速提踵。<br/>2. 爬楼梯 30 min：严守「只上不下」，务必乘电梯下楼；无电梯楼改为操场大步快走 60 min。<br/>3. 操场排酸 25 min：轻松快走 + 跑后拉伸。</p>
+        </div>
+        <div class="drawer-sec">
+          <div class="drawer-k">跑姿与必做拉伸</div>
+          <p class="drawer-p">全脚掌轻柔落地、小步幅高步频，穿厚底缓震慢跑鞋；每 15 min 变换跑向。跑后扶墙弓箭步拉伸小腿肚（直腿）与比目鱼肌（微屈），每侧 30s × 2–3 组。</p>
+        </div>
+        <div class="drawer-sec">
+          <div class="drawer-k">睡前 15 min 无跳跃保肌</div>
+          <p class="drawer-p">徒手深蹲 3×15 · 俯卧撑 3×12 · 平板支撑 3×45s。</p>
+        </div>
+      </div>
+      <button class="btn-ghost close-drawer" style="width:100%;">收起</button>
+    </div>
+
+    <!-- Drawer: Body Self-Check & Safety Redlines -->
+    <div class="drawer" id="drawer-body">
+      <div>
+        <div class="drawer-head"><span class="drawer-title">身体自检与止损红线</span><button class="icon-btn close-drawer">×</button></div>
+        <div class="drawer-sec">
+          <div class="drawer-k">昨晚睡眠（底线 7.5 h）</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--well);padding:10px 14px;border-radius:10px;">
+            <button class="btn-ghost" style="padding:4px 10px;" data-sleep="-0.5">−0.5h</button>
+            <strong class="tnum" style="font-size:18px;" data-bind="sleep">7.5h</strong>
+            <button class="btn-ghost" style="padding:4px 10px;" data-sleep="0.5">+0.5h</button>
+          </div>
+        </div>
+        <div class="drawer-sec">
+          <div class="drawer-k">低血糖 / 代谢报警</div>
+          <label class="chk" id="dizzyChk"><span class="chk-l"><span class="chk-box"></span><span class="chk-t">今日出现头晕、眼前发黑或手抖</span></span></label>
+        </div>
+        <div class="drawer-sec">
+          <div class="drawer-k">三条止损红线</div>
+          <p class="drawer-p">出现关节/胫骨/跟腱刺痛、上课低血糖头晕、或睡眠不足 7.5 小时，立即停练 2 天或上调碳水 200–300 kcal。</p>
+        </div>
+      </div>
+      <button class="btn-dark close-drawer" style="width:100%;">确认</button>
+    </div>
+
+    <!-- Drawer: Custom Meal -->
+    <div class="drawer" id="drawer-customMeal">
+      <div>
+        <div class="drawer-head"><span class="drawer-title">自定义记餐</span><button class="icon-btn close-drawer">×</button></div>
+        <input class="input" id="cmName" placeholder="餐食名称，如：去皮卤鸡腿 + 过水生菜" />
+        <input class="input tnum" id="cmCal" type="number" placeholder="热量 (kcal)" />
+        <input class="input tnum" id="cmPro" type="number" placeholder="蛋白质 (g)" />
+      </div>
+      <button class="btn-dark" id="cmSubmit" style="width:100%;">记入今日</button>
+    </div>
+
+    <!-- Drawer: Diet Rules -->
+    <div class="drawer" id="drawer-dietRules">
+      <div>
+        <div class="drawer-head"><span class="drawer-title">校园饮食准则</span><button class="icon-btn close-drawer">×</button></div>
+        <div class="drawer-sec"><div class="drawer-k">热量与蛋白</div><p class="drawer-p">每日 1500–1600 kcal（底线 1400），蛋白 110–130 g，白开水 2500–3000 ml。</p></div>
+        <div class="drawer-sec"><div class="drawer-k">午餐 211 过油</div><p class="drawer-p">米饭减半（1 拳）+ 2 份清汤过油素菜 + 大份去皮鸡腿/卤牛肉/清蒸鱼。</p></div>
+        <div class="drawer-sec"><div class="drawer-k">60 天红线</div><p class="drawer-p">彻底断绝含糖饮料、奶茶、零食、油炸、炒饭炒面、夜宵与地三鲜/红烧茄子等吸油菜。</p></div>
+      </div>
+      <button class="btn-ghost close-drawer" style="width:100%;">收起</button>
+    </div>
+
+    <!-- Drawer: Weight Entry -->
+    <div class="drawer" id="drawer-weightEntry">
+      <div>
+        <div class="drawer-head"><span class="drawer-title">周一空腹复盘</span><button class="icon-btn close-drawer">×</button></div>
+        <input class="input tnum" id="wDate" value="2026-12-14" placeholder="日期 YYYY-MM-DD" />
+        <input class="input tnum" id="wKg" type="number" step="0.1" placeholder="空腹体重 (kg)" />
+        <input class="input tnum" id="wWaist" type="number" step="0.1" placeholder="腰围 (cm，选填)" />
+        <input class="input" id="wNote" placeholder="简短备注" />
+      </div>
+      <button class="btn-dark" id="wSubmit" style="width:100%;">写入里程碑</button>
+    </div>
+
+    <!-- Drawer: Stage Rules -->
+    <div class="drawer" id="drawer-stageRules">
+      <div>
+        <div class="drawer-head"><span class="drawer-title">两阶段路线</span><button class="icon-btn close-drawer">×</button></div>
+        <div class="drawer-sec"><div class="drawer-k">第一阶段（第 1–3 周）</div><p class="drawer-p">破冰减重 6–8 斤。周一三五操场走跑交替/大步快走 60m；周二四六爬楼+排酸 55m；周日全休。</p></div>
+        <div class="drawer-sec"><div class="drawer-k">第二阶段（第 4–8 周）</div><p class="drawer-p">体重降至 75 kg 以下且小腿无不适触发：过渡至连续慢跑 45–55m + 每周 2 次间歇变速跑。</p></div>
+      </div>
+      <button class="btn-ghost close-drawer" style="width:100%;">收起</button>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  const days = [
+    { d: '12-02', steps: 4879, cal: 181, dist: 3.50, flights: 15 },
+    { d: '12-03', steps: 3889, cal: 108, dist: 2.77, flights: 2  },
+    { d: '12-04', steps: 10910, cal: 328, dist: 7.86, flights: 11 },
+    { d: '12-05', steps: 20378, cal: 490, dist: 13.07, flights: 8 },
+    { d: '12-06', steps: 6366, cal: 189, dist: 4.35, flights: 0  },
+    { d: '12-07', steps: 6289, cal: 215, dist: 4.60, flights: 4  },
+    { d: '12-08', steps: 8902, cal: 289, dist: 6.21, flights: 2  },
+  ];
+  const mMeta = {
+    steps:   { u: '步',   target: 10000, tLbl: '10,000 步', max: 24000 },
+    cal:     { u: 'kcal', target: 500,   tLbl: '500 kcal',  max: 600   },
+    dist:    { u: 'km',   target: 7,     tLbl: '7 km',      max: 16    },
+    flights: { u: '层',   target: 10,    tLbl: '10 层',     max: 20    },
+  };
+
+  const st = {
+    tab: 'today', metric: 'steps', water: 1750, sleep: 7.5, calf: 'ok', dizzy: false,
+    meals: [
+      { tag: '早餐', name: '标准早餐', cal: 400, pro: 22, time: '08:15' },
+      { tag: '午餐', name: '211 午餐', cal: 600, pro: 42, time: '12:20' },
+    ],
+    weights: [{ w: '初始', date: '2026-12-08', kg: 80.0 }]
+  };
+
+  function openDrawer(id) {
+    closeDrawers();
+    document.getElementById('scrim').classList.add('open');
+    const el = document.getElementById('drawer-' + id);
+    if (el) el.classList.add('open');
+  }
+  function closeDrawers() {
+    document.getElementById('scrim').classList.remove('open');
+    document.querySelectorAll('.drawer').forEach(d => d.classList.remove('open'));
+  }
+
+  function switchTab(t) {
+    st.tab = t;
+    closeDrawers();
+    document.querySelectorAll('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.dataset.view === t));
+    document.querySelectorAll('.folio-art').forEach(a => a.classList.toggle('active', a.dataset.art === t));
+    document.querySelectorAll('.folio-foot').forEach(f => f.classList.toggle('active', f.dataset.foot === t));
+    if (t === 'trends') drawTrend();
+    if (t === 'sprint') drawWeight();
+  }
+
+  function sync() {
+    const cal = st.meals.reduce((s, x) => s + x.cal, 0);
+    const pro = st.meals.reduce((s, x) => s + x.pro, 0);
+    document.querySelectorAll('[data-bind="cal"]').forEach(e => e.textContent = cal);
+    document.querySelectorAll('[data-bind="pro"]').forEach(e => e.textContent = pro);
+    document.querySelectorAll('[data-bind="water"]').forEach(e => e.textContent = st.water);
+    document.querySelectorAll('[data-bind="waterPct"]').forEach(e => e.textContent = Math.min(100, Math.round(st.water/3000*100)) + '%');
+    document.querySelectorAll('[data-bind="sleep"]').forEach(e => e.textContent = st.sleep.toFixed(1) + 'h');
+    document.querySelectorAll('[data-bind="mealCount"]').forEach(e => e.textContent = st.meals.length);
+
+    document.querySelectorAll('[data-bar="cal"]').forEach(e => e.style.width = Math.min(100, cal/1600*100) + '%');
+    document.querySelectorAll('[data-bar="pro"]').forEach(e => e.style.width = Math.min(100, pro/120*100) + '%');
+    document.querySelectorAll('[data-bar="water"]').forEach(e => e.style.width = Math.min(100, st.water/3000*100) + '%');
+
+    document.getElementById('ledgerList').innerHTML = st.meals.map((m, i) => `
+      <div class="ledger-row">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:11px;font-weight:600;color:var(--cobalt);background:var(--cobalt-soft);padding:3px 8px;border-radius:6px;">${m.tag}</span>
+          <span style="font-size:13.5px;font-weight:500;color:var(--ink-1);">${m.name}</span>
+          <span class="tnum" style="font-size:11.5px;color:var(--ink-3);">${m.time}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="tnum" style="font-size:13px;color:var(--ink-2);">${m.cal} kcal · ${m.pro}g</span>
+          <button class="ledger-del" onclick="delMeal(${i})">×</button>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('drawerMealList').innerHTML = st.meals.map((m, i) => `
+      <div style="display:flex;justify-content:space-between;color:var(--ink-2);padding:4px 0;border-bottom:1px solid var(--line);">
+        <span>${m.name}</span><span class="tnum">${m.cal} · ${m.pro}g</span>
+      </div>
+    `).join('');
+
+    const warn = st.calf === 'pain' || st.dizzy || st.sleep < 7.5;
+    const pill = document.getElementById('statusPill');
+    const strip = document.getElementById('alertStrip');
+    pill.classList.toggle('danger', warn);
+    pill.textContent = warn ? '红线' : '平稳';
+    strip.classList.toggle('visible', warn);
+  }
+  window.delMeal = i => { st.meals.splice(i, 1); sync(); };
+
+  function drawTrend() {
+    const k = st.metric, m = mMeta[k];
+    const vs = days.map(x => x[k]);
+    const sum = vs.reduce((a,b) => a+b, 0), avg = sum/vs.length, maxV = Math.max(...vs);
+    const maxD = days[vs.indexOf(maxV)].d;
+    const f = v => k === 'dist' ? v.toFixed(2) : Math.round(v).toLocaleString();
+    document.getElementById('sAvg').innerHTML = `${f(avg)}<small>${m.u}</small>`;
+    document.getElementById('sSum').innerHTML = `${f(sum)}<small>${m.u}</small>`;
+    document.getElementById('sMax').innerHTML = `${f(maxV)}<small>${maxD}</small>`;
+
+    const W = 740, H = 250, pL = 40, pR = 16, pT = 22, pB = 30;
+    const pW = W - pL - pR, pH = H - pT - pB;
+    const ys = v => pT + pH - (v / m.max) * pH;
+    let s = `<defs>
+      <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3B6ED6" stop-opacity="0.20"/><stop offset="100%" stop-color="#3B6ED6" stop-opacity="0.01"/></linearGradient>
+      <linearGradient id="gBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3B6ED6" stop-opacity="0.9"/><stop offset="100%" stop-color="#76A4F4" stop-opacity="0.7"/></linearGradient>
+    </defs>`;
+    for (let i = 0; i <= 4; i++) {
+      const gv = m.max * i / 4, y = ys(gv);
+      const gl = k === 'steps' ? (gv === 0 ? '0' : (gv/1000)+'k') : Math.round(gv);
+      s += `<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="rgba(25,28,36,0.055)"/>`;
+      s += `<text x="${pL-8}" y="${y+3.5}" text-anchor="end" font-size="10.5" fill="#8D9099">${gl}</text>`;
+    }
+    const ty = ys(m.target);
+    s += `<line x1="${pL}" y1="${ty}" x2="${W-pR}" y2="${ty}" stroke="rgba(59,110,214,0.4)" stroke-dasharray="4 4"/>`;
+    s += `<text x="${pL+4}" y="${ty-6}" font-size="10.5" font-weight="500" fill="#3B6ED6">${m.tLbl}</text>`;
+
+    const step = pW / days.length, pts = [];
+    days.forEach((it, i) => {
+      const cx = pL + step * i + step / 2, y = ys(it[k]), bh = Math.max(4, pT + pH - y);
+      const hi = it[k] >= m.target, td = i === days.length - 1;
+      const fill = hi ? 'url(#gBar)' : (td ? 'rgba(77,122,214,0.62)' : 'rgba(77,122,214,0.16)');
+      const stroke = td ? 'rgba(77,122,214,0.85)' : 'none';
+      s += `<rect x="${cx-20}" y="${y}" width="40" height="${bh}" rx="7.5" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+      s += `<text x="${cx}" y="${H-8}" text-anchor="middle" font-size="11" fill="${td ? '#373B44' : '#9297A2'}" font-weight="${td ? '600' : '400'}">${td ? '今日' : it.d}</text>`;
+      pts.push([cx, y]);
+    });
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i++) {
+      const mx = (pts[i-1][0] + pts[i][0]) / 2;
+      d += ` C ${mx} ${pts[i-1][1]}, ${mx} ${pts[i][1]}, ${pts[i][0]} ${pts[i][1]}`;
+    }
+    s += `<path d="${d} L ${pts[pts.length-1][0]} ${pT+pH} L ${pts[0][0]} ${pT+pH} Z" fill="url(#gArea)"/>`;
+    s += `<path d="${d}" fill="none" stroke="#4D7AD6" stroke-width="2" stroke-linecap="round"/>`;
+    const last = pts[pts.length - 1];
+    s += `<rect x="${last[0]-40}" y="${Math.max(4, last[1]-30)}" width="80" height="22" rx="11" fill="rgba(255,255,255,0.92)" stroke="rgba(77,122,214,0.24)"/>`;
+    s += `<text x="${last[0]}" y="${Math.max(4, last[1]-30)+14.5}" text-anchor="middle" font-size="11" font-weight="600" fill="#3B64B8">${f(days[days.length-1][k])} ${m.u}</text>`;
+    document.getElementById('trendSvg').innerHTML = s;
+  }
+
+  function drawWeight() {
+    const W = 740, H = 340, pL = 44, pR = 20, pT = 22, pB = 32;
+    const pW = W - pL - pR, pH = H - pT - pB;
+    const ys = kg => pT + pH - ((kg - 68) / 14) * pH;
+    let s = '';
+    for (let kg = 68; kg <= 82; kg += 2) {
+      const y = ys(kg);
+      s += `<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="rgba(25,28,36,0.055)"/>`;
+      s += `<text x="${pL-8}" y="${y+3.5}" text-anchor="end" font-size="10.5" fill="#8D9099">${kg}</text>`;
+    }
+    const y72 = ys(72), y70 = ys(70), y75 = ys(75);
+    s += `<rect x="${pL}" y="${y72}" width="${pW}" height="${y70-y72}" fill="rgba(59,110,214,0.10)" rx="5"/>`;
+    s += `<line x1="${pL}" y1="${y72}" x2="${W-pR}" y2="${y72}" stroke="rgba(59,110,214,0.42)" stroke-dasharray="4 4"/>`;
+    s += `<text x="${W-pR-6}" y="${y70-7}" text-anchor="end" font-size="11" font-weight="500" fill="#3B6ED6">70–72 kg 目标带</text>`;
+    s += `<line x1="${pL}" y1="${y75}" x2="${W-pR}" y2="${y75}" stroke="rgba(196,131,59,0.52)" stroke-dasharray="4 4"/>`;
+    s += `<text x="${pL+6}" y="${y75-6}" font-size="11" font-weight="500" fill="#C4833B">75 kg</text>`;
+
+    const x0 = pL + 42, xE = W - pR - 30;
+    s += `<line x1="${x0}" y1="${ys(80)}" x2="${xE}" y2="${ys(71)}" stroke="rgba(25,28,36,0.14)" stroke-dasharray="3 6" stroke-width="1.5"/>`;
+
+    const pts = st.weights.map((w, i) => ({ x: x0 + (i/8)*(xE-x0), y: ys(w.kg), ...w }));
+    if (pts.length > 1) s += `<path d="${pts.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ')}" fill="none" stroke="#4D7AD6" stroke-width="2.2"/>`;
+    pts.forEach(p => {
+      s += `<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="#FFFFFF" stroke="#4D7AD6" stroke-width="2.4"/>`;
+      s += `<text x="${p.x}" y="${p.y-11}" text-anchor="middle" font-size="12" font-weight="600" fill="#373B44">${p.kg.toFixed(1)}</text>`;
+      s += `<text x="${p.x}" y="${H-8}" text-anchor="middle" font-size="11" fill="#9297A2">${p.w}</text>`;
+    });
+    s += `<text x="${xE}" y="${H-8}" text-anchor="middle" font-size="11" fill="#8D9099">第 8 周</text>`;
+    document.getElementById('weightSvg').innerHTML = s;
+    const latest = st.weights[st.weights.length - 1];
+    document.getElementById('spCur').innerHTML = `${latest.kg.toFixed(1)}<small>kg</small>`;
+    document.getElementById('spBmi').textContent = (latest.kg / 2.89).toFixed(1);
+    document.getElementById('latestWeightLine').textContent = `${latest.w} · ${latest.date} · ${latest.kg.toFixed(1)} kg`;
+  }
+
+  // Wiring
+  document.querySelectorAll('#mainNav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  document.querySelectorAll('[data-drawer]').forEach(b => b.addEventListener('click', () => openDrawer(b.dataset.drawer)));
+  document.getElementById('statusPill').addEventListener('click', () => openDrawer('body'));
+  document.getElementById('openBodyFromAlert').addEventListener('click', () => openDrawer('body'));
+  document.getElementById('scrim').addEventListener('click', closeDrawers);
+  document.querySelectorAll('.close-drawer').forEach(b => b.addEventListener('click', closeDrawers));
+  document.querySelectorAll('[data-water]').forEach(b => b.addEventListener('click', () => { st.water = Math.max(0, Math.min(4000, st.water + Number(b.dataset.water))); sync(); }));
+  document.querySelectorAll('[data-sleep]').forEach(b => b.addEventListener('click', () => { st.sleep = Math.max(4, Math.min(11, st.sleep + Number(b.dataset.sleep))); sync(); }));
+  document.querySelectorAll('[data-meal]').forEach(b => b.addEventListener('click', () => {
+    const [tag, name, cal, pro] = b.dataset.meal.split(',');
+    st.meals.push({ tag, name, cal: Number(cal), pro: Number(pro), time: '刚刚' });
+    sync();
+  }));
+  document.getElementById('cmSubmit').addEventListener('click', () => {
+    st.meals.push({ tag: '自录', name: document.getElementById('cmName').value.trim() || '自定义餐', cal: Number(document.getElementById('cmCal').value)||350, pro: Number(document.getElementById('cmPro').value)||25, time: '刚刚' });
+    closeDrawers(); sync();
+  });
+  document.getElementById('wSubmit').addEventListener('click', () => {
+    const kg = parseFloat(document.getElementById('wKg').value);
+    if (kg) { st.weights.push({ w: `第 ${st.weights.length} 周`, date: document.getElementById('wDate').value || '2026-12-14', kg }); drawWeight(); }
+    closeDrawers();
+  });
+  document.querySelectorAll('#todayChecks .chk').forEach(c => c.addEventListener('click', () => {
+    c.classList.toggle('done');
+    c.querySelector('.chk-box').textContent = c.classList.contains('done') ? '✓' : '';
+  }));
+  document.getElementById('dizzyChk').addEventListener('click', () => {
+    st.dizzy = !st.dizzy;
+    const c = document.getElementById('dizzyChk');
+    c.classList.toggle('done', st.dizzy);
+    c.querySelector('.chk-box').textContent = st.dizzy ? '✓' : '';
+    sync();
+  });
+  document.querySelectorAll('#calfSeg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#calfSeg button').forEach(x => x.classList.remove('active', 'warn'));
+    b.classList.add('active');
+    if (b.dataset.calf === 'pain') b.classList.add('warn');
+    st.calf = b.dataset.calf;
+    sync();
+  }));
+  document.querySelectorAll('#metricTabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#metricTabs button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    st.metric = b.dataset.metric;
+    drawTrend();
+  }));
+  document.getElementById('toggleDetails').addEventListener('click', () => {
+    const b = document.getElementById('detailBody');
+    const open = b.classList.toggle('open');
+    document.getElementById('detailArrow').textContent = open ? '收起 ▴' : '展开 ▾';
+  });
+
+  // URL params for automated verification
+  const q = new URLSearchParams(location.search);
+  if (q.get('screen')) switchTab(q.get('screen'));
+  if (q.get('drawer')) openDrawer(q.get('drawer'));
+  sync(); drawTrend(); drawWeight();
+</script>
+</body>
+</html>

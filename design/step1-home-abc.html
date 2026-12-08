@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Halcyon · Step 1 — 三套桌面端首页方案对比 (A / B / C)</title>
+<style>
+  :root {
+    /* Core Acid-Free Paper & Porcelain Palette */
+    --paper-canvas: #F6F5F0;
+    --paper-folio: #ECE9E3;
+    --paper-stage: #F2F3ED;
+    --glass-card: rgba(255, 255, 255, 0.78);
+    --glass-card-strong: rgba(255, 255, 255, 0.88);
+    --subtle-well: rgba(25, 25, 23, 0.036);
+    --subtle-well-hover: rgba(25, 25, 23, 0.062);
+
+    /* Hairlines & Elevation */
+    --hairline: rgba(26, 26, 24, 0.075);
+    --hairline-strong: rgba(26, 26, 24, 0.13);
+    --inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --shadow-soft: 0 1px 2px rgba(20, 20, 18, 0.03), 0 10px 28px -12px rgba(20, 20, 18, 0.07);
+    --shadow-window: 0 2px 6px rgba(18, 18, 16, 0.04), 0 28px 68px -20px rgba(18, 18, 16, 0.14);
+
+    /* Four-tier Ink Scale */
+    --ink-1: #1A1A18;
+    --ink-2: #5C5B56;
+    --ink-3: #8F8D86;
+    --ink-4: #B9B7B0;
+
+    /* Restrained Accents drawn directly from porcelain & celadon glaze */
+    --obsidian: #1C1C1E;
+    --celadon: #4A7B77;
+    --celadon-soft: rgba(74, 123, 119, 0.10);
+    --celadon-line: rgba(74, 123, 119, 0.28);
+    --ok: #3B7A57;
+    --ok-bg: rgba(59, 122, 87, 0.09);
+    --warn: #B0762A;
+    --warn-bg: rgba(176, 118, 42, 0.09);
+    --danger: #C93B2B;
+    --danger-bg: rgba(201, 59, 43, 0.07);
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    --font-serif: "New York", "Iowan Old Style", "Songti SC", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    background: #E7E5DF;
+    color: var(--ink-1);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    min-height: 100vh;
+    padding: 28px 36px 72px;
+  }
+
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  /* Subtle paper noise overlay via SVG data URI */
+  .paper-grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.028;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+  }
+
+  /* Showcase Toolbar */
+  .studio-bar {
+    max-width: 1480px;
+    margin: 0 auto 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 18px;
+    background: rgba(250, 249, 246, 0.82);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    box-shadow: var(--shadow-soft);
+    position: sticky;
+    top: 14px;
+    z-index: 50;
+  }
+
+  .studio-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .studio-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .studio-sub {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  .mode-tabs {
+    display: inline-flex;
+    background: var(--subtle-well);
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .mode-tab {
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 6px 13px;
+    border-radius: 7.5px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .mode-tab.active {
+    background: #FFFFFF;
+    color: var(--ink-1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Layout Modes */
+  .gallery {
+    max-width: 1480px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 44px;
+  }
+  .gallery.single-mode .option-wrap { display: none; }
+  .gallery.single-mode .option-wrap.is-focused { display: block; }
+
+  .option-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding: 0 4px;
+  }
+  .option-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .option-letter {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--obsidian);
+    color: #FFFFFF;
+  }
+  .option-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink-1);
+    letter-spacing: -0.015em;
+  }
+  .option-desc {
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+
+  /* macOS Window Frame */
+  .mac-window {
+    width: 1280px;
+    height: 800px;
+    margin: 0 auto;
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(25, 25, 23, 0.11);
+    box-shadow: var(--shadow-window);
+    background: var(--paper-canvas);
+  }
+  .mac-window > * { position: relative; z-index: 2; }
+
+  .traffic-lights {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+  }
+  .tl {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 0.5px solid rgba(0,0,0,0.12);
+  }
+  .tl.r { background: #ED6A5E; }
+  .tl.y { background: #F4BF4F; }
+  .tl.g { background: #61C554; }
+
+  /* Shared micro components */
+  .glass-card {
+    background: var(--glass-card);
+    backdrop-filter: blur(22px) saturate(1.1);
+    -webkit-backdrop-filter: blur(22px) saturate(1.1);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    box-shadow: var(--inner-glow), var(--shadow-soft);
+  }
+
+  .btn-obsidian {
+    border: none;
+    background: var(--obsidian);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  .btn-obsidian:hover { opacity: 0.88; }
+  .btn-obsidian:active { transform: scale(0.98); }
+
+  .btn-hairline {
+    border: 1px solid var(--hairline-strong);
+    background: rgba(255,255,255,0.75);
+    color: var(--ink-1);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5.5px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .btn-hairline:hover { background: #FFFFFF; }
+
+  .btn-chip {
+    border: 1px solid var(--hairline);
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn-chip:hover {
+    background: #FFFFFF;
+    color: var(--ink-1);
+    border-color: var(--hairline-strong);
+  }
+
+  .pill-ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ok);
+    background: var(--ok-bg);
+    padding: 3.5px 10px;
+    border-radius: 999px;
+  }
+  .pill-ok::before {
+    content: "";
+    width: 5.5px;
+    height: 5.5px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(25, 25, 23, 0.065);
+    position: relative;
+    overflow: visible;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--celadon);
+    transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar-tick {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 1.5px;
+    background: rgba(26, 26, 24, 0.26);
+    border-radius: 1px;
+  }
+
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12.5px;
+    color: var(--ink-1);
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 0;
+  }
+  .check-box {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1.25px solid var(--hairline-strong);
+    background: rgba(255,255,255,0.85);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+  }
+  .check-item.done .check-box {
+    background: var(--obsidian);
+    border-color: var(--obsidian);
+    color: #FFF;
+  }
+  .check-item.done .check-label {
+    color: var(--ink-3);
+    text-decoration: line-through;
+  }
+
+  /* =========================================================
+     OPTION A: GALLERY CENTERPIECE (无传统侧栏 · 器物展台式)
+     ========================================================= */
+  .win-a {
+    background: #F4F4F0;
+    display: flex;
+    flex-direction: column;
+  }
+  .a-topbar {
+    height: 56px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(26, 26, 24, 0.055);
+  }
+  .a-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .a-brand-name {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink-1);
+  }
+  .a-brand-date {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .a-nav {
+    display: inline-flex;
+    background: rgba(26, 26, 24, 0.045);
+    padding: 3px;
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .a-nav-item {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 5px 15px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .a-nav-item.active {
+    background: #FFFFFF;
+    color: var(--ink-1);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .a-top-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .a-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 560px 1fr;
+    gap: 24px;
+    padding: 20px 28px 24px;
+    min-height: 0;
+  }
+
+  /* Left Porcelain Gallery Stage */
+  .a-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 8px 6px;
+  }
+  .a-stage-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .a-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 6px;
+  }
+  .a-hero-title {
+    font-family: var(--font-serif);
+    font-size: 32px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--ink-1);
+    line-height: 1.15;
+  }
+  .a-hero-sub {
+    font-size: 12.5px;
+    color: var(--ink-2);
+    margin-top: 6px;
+  }
+  .a-day-stamp {
+    text-align: right;
+  }
+  .a-day-num {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--ink-1);
+    line-height: 1;
+  }
+  .a-day-num span {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .a-day-cap {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    margin-top: 4px;
+  }
+
+  .a-art-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: -8px 0;
+  }
+  .a-art-img {
+    width: 430px;
+    height: 430px;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 56%, transparent 92%);
+    mask-image: radial-gradient(circle at 50% 50%, #000 56%, transparent 92%);
+    filter: contrast(1.02);
+    pointer-events: none;
+  }
+  /* Floating specimen callouts around the porcelain feather */
+  .a-callout {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(26, 26, 24, 0.07);
+    border-radius: 12px;
+    padding: 9px 14px;
+    box-shadow: var(--inner-glow), 0 8px 20px -10px rgba(0,0,0,0.08);
+  }
+  .a-callout .c-lbl { font-size: 10.5px; color: var(--ink-3); font-weight: 500; }
+  .a-callout .c-val { font-size: 18px; font-weight: 600; letter-spacing: -0.025em; margin-top: 2px; color: var(--ink-1); }
+  .a-callout .c-val small { font-size: 11px; font-weight: 400; color: var(--ink-3); margin-left: 2px; }
+  .a-callout.c1 { top: 44px; left: 16px; }
+  .a-callout.c2 { top: 54px; right: 20px; }
+  .a-callout.c3 { bottom: 52px; left: 20px; }
+  .a-callout.c4 { bottom: 44px; right: 16px; }
+
+  .a-stage-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid var(--hairline);
+  }
+  .a-weight-track {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+  }
+  .a-w-num { font-size: 13px; font-weight: 600; color: var(--ink-1); }
+  .a-w-meta { font-size: 11.5px; color: var(--ink-3); }
+
+  /* Right Frosted Journal Column */
+  .a-right {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+  }
+  .a-card {
+    padding: 20px 22px;
+  }
+  .a-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .a-card-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+  .a-card-sub { font-size: 11.5px; color: var(--ink-3); }
+
+  .metric-rows { display: flex; flex-direction: column; gap: 13px; }
+  .m-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+  }
+  .m-row-name { color: var(--ink-2); font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+  .m-row-val { font-weight: 600; color: var(--ink-1); }
+  .m-row-val span { font-weight: 400; color: var(--ink-3); }
+
+  .quick-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
+  }
+  .quick-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .a-plan-box {
+    background: var(--subtle-well);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .a-plan-title { font-size: 13.5px; font-weight: 600; color: var(--ink-1); }
+  .a-plan-note { font-size: 12px; color: var(--ink-2); line-height: 1.55; margin-top: 4px; }
+
+  .a-checks-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 16px;
+  }
+
+  .a-safety-strip {
+    padding: 13px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .seg-mini {
+    display: inline-flex;
+    background: var(--subtle-well);
+    padding: 2.5px;
+    border-radius: 8px;
+    gap: 2px;
+  }
+  .seg-mini button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .seg-mini button.active {
+    background: #FFFFFF;
+    color: var(--ink-1);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.07);
+  }
+
+  /* =========================================================
+     OPTION B: EDITORIAL SPLIT FOLIO (双栏精装画册 · Apple Books × Notion)
+     ========================================================= */
+  .win-b {
+    background: #FAF9F6;
+    display: grid;
+    grid-template-columns: 420px 1fr;
+  }
+
+  .b-folio {
+    background: #EAE7E1;
+    border-right: 1px solid rgba(26, 26, 24, 0.075);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px 28px 24px;
+    position: relative;
+  }
+  .b-folio-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .b-folio-brand {
+    margin-top: 22px;
+  }
+  .b-folio-wordmark {
+    font-family: var(--font-serif);
+    font-size: 28px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--ink-1);
+  }
+  .b-folio-caption {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-top: 3px;
+  }
+
+  .b-art-frame {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 4px -18px;
+    position: relative;
+  }
+  .b-art-img {
+    width: 340px;
+    height: 410px;
+    object-fit: cover;
+    -webkit-mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, #000 56%, transparent 98%);
+    mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, #000 56%, transparent 98%);
+    pointer-events: none;
+  }
+
+  .b-ruler {
+    padding-top: 16px;
+    border-top: 1px solid rgba(26, 26, 24, 0.08);
+  }
+  .b-ruler-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .b-ruler-big { font-size: 22px; font-weight: 600; letter-spacing: -0.025em; }
+  .b-ruler-big span { font-size: 12px; color: var(--ink-3); font-weight: 400; }
+  .b-ticks {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    height: 18px;
+    margin-bottom: 8px;
+  }
+  .b-tick {
+    width: 1px;
+    background: rgba(26, 26, 24, 0.16);
+    height: 7px;
+  }
+  .b-tick.major { height: 14px; background: rgba(26, 26, 24, 0.36); }
+  .b-tick.now { width: 2px; height: 18px; background: var(--celadon); }
+
+  .b-sync-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--ink-3);
+    margin-top: 12px;
+  }
+
+  /* Right Notion-like Quiet Paper Stream */
+  .b-page {
+    padding: 20px 42px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #FAF9F6;
+  }
+  .b-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .b-nav-links {
+    display: flex;
+    gap: 22px;
+  }
+  .b-nav-link {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-3);
+    cursor: pointer;
+    position: relative;
+    padding-bottom: 4px;
+  }
+  .b-nav-link.active {
+    color: var(--ink-1);
+  }
+  .b-nav-link.active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -15px;
+    height: 1.5px;
+    background: var(--obsidian);
+  }
+
+  .b-header-block {
+    margin-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .b-date-kicker { font-size: 12px; color: var(--ink-3); margin-bottom: 4px; }
+  .b-h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.025em; }
+
+  /* Borderless Notion-clean 4-column Health Strip */
+  .b-health-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    padding: 20px 0;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+    margin-top: 18px;
+  }
+  .b-stat-lbl { font-size: 11.5px; color: var(--ink-3); font-weight: 500; }
+  .b-stat-val { font-size: 26px; font-weight: 600; letter-spacing: -0.03em; margin-top: 4px; color: var(--ink-1); }
+  .b-stat-val small { font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 3px; }
+  .b-stat-foot { font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+
+  .b-two-col {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 32px;
+    margin-top: 20px;
+    flex: 1;
+  }
+  .b-sec-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .b-soft-well {
+    background: rgba(25, 25, 23, 0.032);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+
+  .b-bottom-bar {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* =========================================================
+     OPTION C: ATMOSPHERIC STAGE (通栏无界光影舞台 · Apple Health / Weather)
+     ========================================================= */
+  .win-c {
+    background: #F7F7F3;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .c-hero-stage {
+    position: relative;
+    height: 318px;
+    background: #F2F3ED;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px 32px 26px;
+  }
+  .c-hero-bg {
+    position: absolute;
+    right: -12px;
+    top: -12px;
+    height: 350px;
+    width: auto;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%),
+                        linear-gradient(180deg, #000 72%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+  /* Seamless vertical fade into lower frosted surface — NO hard frame */
+  .c-hero-fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(242,243,237,0) 68%, #F7F7F3 100%);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .c-hero-stage > *:not(.c-hero-bg):not(.c-hero-fade) {
+    position: relative;
+    z-index: 3;
+  }
+
+  .c-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .c-top-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .c-top-nav {
+    display: inline-flex;
+    background: rgba(255, 255, 255, 0.58);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(26, 26, 24, 0.065);
+    padding: 3px;
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .c-top-nav span {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 4.5px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .c-top-nav span.active {
+    background: #FFFFFF;
+    color: var(--ink-1);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+
+  .c-hero-content {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 4px;
+  }
+  .c-hero-left {
+    max-width: 600px;
+  }
+  .c-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-bottom: 10px;
+  }
+  .c-kicker strong { color: var(--ink-1); font-weight: 600; }
+  .c-big-row {
+    display: flex;
+    align-items: baseline;
+    gap: 28px;
+  }
+  .c-big-metric .lbl { font-size: 11.5px; color: var(--ink-3); font-weight: 500; }
+  .c-big-metric .val { font-size: 38px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; margin-top: 2px; }
+  .c-big-metric .val small { font-size: 14px; font-weight: 400; color: var(--ink-3); margin-left: 3px; }
+  .c-big-metric.secondary .val { font-size: 26px; color: var(--ink-2); }
+
+  .c-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  /* Subtle droplet badge near the porcelain feather */
+  .c-floating-pill {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(26, 26, 24, 0.07);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 12px;
+    color: var(--ink-2);
+    box-shadow: var(--inner-glow), var(--shadow-soft);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .c-floating-pill strong { color: var(--ink-1); font-weight: 600; }
+
+  /* Lower 3-column Frosted Workbench */
+  .c-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.15fr 1.1fr 0.95fr;
+    gap: 16px;
+    padding: 8px 32px 26px;
+    min-height: 0;
+  }
+  .c-card {
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .spark-svg { width: 100%; height: 28px; display: block; margin-top: 8px; }
+  .bars-7d {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    align-items: end;
+    height: 104px;
+    padding-top: 14px;
+  }
+  .bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .bar-col .stick {
+    width: 100%;
+    border-radius: 5px;
+    background: rgba(74, 123, 119, 0.22);
+    transition: height 0.2s ease;
+  }
+  .bar-col.hi .stick { background: var(--celadon); }
+  .bar-col.today .stick { background: var(--obsidian); }
+  .bar-col .d { font-size: 10.5px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<div class="studio-bar">
+  <div class="studio-meta">
+    <span class="studio-title">Halcyon · Step 1 首页三版构图对比</span>
+    <span class="studio-sub">白瓷轻羽器物主视觉 · 统一真实数据（2026-12-08 · 8,902 步 · 289 kcal · 6.21 km · Day 1/60）</span>
+  </div>
+  <div class="mode-tabs" id="modeTabs">
+    <button class="mode-tab active" data-mode="all">三版全览</button>
+    <button class="mode-tab" data-mode="a">1:1 方案 A</button>
+    <button class="mode-tab" data-mode="b">1:1 方案 B</button>
+    <button class="mode-tab" data-mode="c">1:1 方案 C</button>
+  </div>
+</div>
+
+<div class="gallery" id="gallery">
+
+  <!-- ==================== OPTION A ==================== -->
+  <section class="option-wrap" data-opt="a">
+    <div class="option-head">
+      <div class="option-badge">
+        <span class="option-letter">方案 A</span>
+        <span class="option-name">器物陈列展台 · Gallery Centerpiece</span>
+      </div>
+      <span class="option-desc">去传统侧栏 · 顶部悬浮胶囊导航 · 左侧 45° 悬浮白瓷轻羽配环绕数据标注 · 右侧双磨砂纸卡</span>
+    </div>
+
+    <div class="mac-window win-a paper-grain">
+      <header class="a-topbar">
+        <div class="a-brand">
+          <div class="traffic-lights"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span></div>
+          <span class="a-brand-name">Halcyon</span>
+          <span class="a-brand-date">2026 年 12 月 8 日 · 星期二</span>
+        </div>
+        <nav class="a-nav">
+          <span class="a-nav-item active">今日手账</span>
+          <span class="a-nav-item">健康趋势</span>
+          <span class="a-nav-item">饮食与打卡</span>
+          <span class="a-nav-item">六十日冲刺</span>
+        </nav>
+        <div class="a-top-right">
+          <span class="pill-ok">节奏平稳</span>
+          <button class="btn-hairline">刷新同步</button>
+        </div>
+      </header>
+
+      <main class="a-body">
+        <!-- Left Porcelain Stage -->
+        <div class="a-stage">
+          <div class="a-stage-top">
+            <div>
+              <div class="a-eyebrow">Campus Sprint · Stage I</div>
+              <h1 class="a-hero-title">轻盈的每一日</h1>
+              <p class="a-hero-sub">护小腿过渡期 · 铁血控卡 · 睡眠守住 7.5h</p>
+            </div>
+            <div class="a-day-stamp">
+              <div class="a-day-num tnum">01<span> / 60</span></div>
+              <div class="a-day-cap">剩余 59 天</div>
+            </div>
+          </div>
+
+          <div class="a-art-wrap">
+            <img class="a-art-img" src="./assets/hero-a.jpg" alt="White porcelain feather" />
+            <div class="a-callout c1">
+              <div class="c-lbl">今日步数</div>
+              <div class="c-val tnum">8,902<small>步</small></div>
+            </div>
+            <div class="a-callout c2">
+              <div class="c-lbl">活动能量</div>
+              <div class="c-val tnum">289<small>kcal</small></div>
+            </div>
+            <div class="a-callout c3">
+              <div class="c-lbl">步行 + 跑步</div>
+              <div class="c-val tnum">6.21<small>km</small></div>
+            </div>
+            <div class="a-callout c4">
+              <div class="c-lbl">已爬楼层</div>
+              <div class="c-val tnum">2<small>层</small></div>
+            </div>
+          </div>
+
+          <div class="a-stage-foot">
+            <div class="a-weight-track">
+              <div>
+                <div class="a-w-num tnum">80.0 kg <span style="color:var(--ink-3);font-weight:400;">→ 70–72 kg</span></div>
+                <div class="a-w-meta">Apple 健康已于 21:06 同步 · health-2026-12-08.txt</div>
+              </div>
+            </div>
+            <span style="font-size:11.5px;color:var(--celadon);font-weight:500;">75 kg 解锁二阶段</span>
+          </div>
+        </div>
+
+        <!-- Right Frosted Journal Cards -->
+        <div class="a-right">
+          <div class="glass-card a-card">
+            <div class="a-card-head">
+              <span class="a-card-title">今日能量与营养账本</span>
+              <span class="a-card-sub">净缺口目标 700–900 kcal · 底线 1400</span>
+            </div>
+
+            <div class="metric-rows">
+              <div>
+                <div class="m-row-top">
+                  <span class="m-row-name">热量摄入</span>
+                  <span class="m-row-val tnum"><em data-bind="cal" style="font-style:normal;">1000</em> <span>/ 1500–1600 kcal</span></span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" data-bar="cal" style="width:62%;"></div>
+                  <div class="bar-tick" style="left:87.5%;" title="底线 1400 kcal"></div>
+                </div>
+              </div>
+              <div>
+                <div class="m-row-top">
+                  <span class="m-row-name">优质蛋白</span>
+                  <span class="m-row-val tnum"><em data-bind="pro" style="font-style:normal;">64</em> <span>/ 110–130 g</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" data-bar="pro" style="width:53%;"></div></div>
+              </div>
+              <div>
+                <div class="m-row-top">
+                  <span class="m-row-name">白开水饮水</span>
+                  <span class="m-row-val tnum"><em data-bind="water" style="font-style:normal;">1750</em> <span>/ 3000 ml</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" data-bar="water" style="width:58%;"></div></div>
+              </div>
+            </div>
+
+            <div class="quick-bar">
+              <div class="quick-chips">
+                <button class="btn-chip" data-meal="400,22">+ 标准早餐 400</button>
+                <button class="btn-chip" data-meal="600,42">+ 211 午餐 600</button>
+                <button class="btn-chip" data-meal="450,45">+ 高蛋白晚餐 450</button>
+                <button class="btn-chip" data-meal="150,28">+ 鸡胸 150</button>
+              </div>
+              <button class="btn-obsidian" data-water="250">+250 ml</button>
+            </div>
+          </div>
+
+          <div class="glass-card a-card" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="a-card-head">
+                <span class="a-card-title">今日课表与护小腿守则</span>
+                <span class="a-card-sub">周二 · 55 分钟</span>
+              </div>
+              <div class="a-plan-box">
+                <div class="a-plan-title">爬楼梯 30 min（只上不下）+ 操场排酸 25 min</div>
+                <div class="a-plan-note">严守电梯下楼护膝；全脚掌轻柔落地、跑后扶墙弓箭步拉伸小腿肚与比目鱼肌（每侧 30s×2 组）。</div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;">
+                <div style="background:rgba(255,255,255,0.6);border:1px solid var(--hairline);border-radius:9px;padding:9px 11px;">
+                  <div style="font-size:10.5px;color:var(--ink-3);">热身 5 min</div>
+                  <div style="font-size:12px;font-weight:500;margin-top:2px;">活动脚踝 · 慢提踵</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.6);border:1px solid var(--hairline);border-radius:9px;padding:9px 11px;">
+                  <div style="font-size:10.5px;color:var(--ink-3);">主练 30 min</div>
+                  <div style="font-size:12px;font-weight:500;margin-top:2px;">只上不下 · 电梯下楼</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.6);border:1px solid var(--hairline);border-radius:9px;padding:9px 11px;">
+                  <div style="font-size:10.5px;color:var(--ink-3);">排酸 25 min</div>
+                  <div style="font-size:12px;font-weight:500;margin-top:2px;">操场慢走 + 拉伸</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="a-checks-grid" style="padding-top:12px;border-top:1px solid var(--hairline);">
+              <label class="check-item"><span class="check-box"></span><span class="check-label">今日有氧课表完成</span></label>
+              <label class="check-item"><span class="check-box"></span><span class="check-label">跑后小腿深度拉伸</span></label>
+              <label class="check-item done"><span class="check-box">✓</span><span class="check-label">徒手深蹲 3×15</span></label>
+              <label class="check-item"><span class="check-box"></span><span class="check-label">俯卧撑 3×12 · 平板 3×45s</span></label>
+            </div>
+          </div>
+
+          <div class="glass-card a-safety-strip">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:12px;color:var(--ink-2);font-weight:500;">昨晚睡眠</span>
+              <span class="tnum" style="font-size:14px;font-weight:600;">7.5 h</span>
+              <span style="font-size:11px;color:var(--ink-3);">红线 ≥7.5h</span>
+            </div>
+            <div class="seg-mini">
+              <button class="active">小腿正常</button>
+              <button>轻微酸胀</button>
+              <button>刺痛预警</button>
+            </div>
+            <label class="check-item" style="font-size:12px;padding:0;"><span class="check-box"></span><span class="check-label">无低血糖头晕</span></label>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ==================== OPTION B ==================== -->
+  <section class="option-wrap" data-opt="b">
+    <div class="option-head">
+      <div class="option-badge">
+        <span class="option-letter">方案 B</span>
+        <span class="option-name">双栏精装画册 · Apple Books × Notion Folio</span>
+      </div>
+      <span class="option-desc">左栏 33% 温润棉纸扉页 + 白瓷轻羽磨砂玻璃镇纸 + 60 日标尺 · 右栏 67% 极净无框 Notion 手账阅读流</span>
+    </div>
+
+    <div class="mac-window win-b paper-grain">
+      <!-- Left Editorial Folio -->
+      <aside class="b-folio">
+        <div>
+          <div class="b-folio-top">
+            <div class="traffic-lights"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span></div>
+            <span style="font-size:11px;color:var(--ink-3);letter-spacing:0.06em;text-transform:uppercase;">Folio No. 01</span>
+          </div>
+          <div class="b-folio-brand">
+            <div class="b-folio-wordmark">Halcyon</div>
+            <div class="b-folio-caption">校园减脂与日常节律手账</div>
+          </div>
+        </div>
+
+        <div class="b-art-frame">
+          <img class="b-art-img" src="./assets/hero-b.jpg" alt="Porcelain feather on frosted glass paperweight" />
+        </div>
+
+        <div class="b-ruler">
+          <div class="b-ruler-row">
+            <div>
+              <div style="font-size:11px;color:var(--ink-3);margin-bottom:2px;">六十日冲刺进度</div>
+              <div class="b-ruler-big tnum">80.0 <span>kg → 70–72 kg</span></div>
+            </div>
+            <div style="text-align:right;">
+              <div class="tnum" style="font-size:13px;font-weight:600;">第 1 / 60 天</div>
+              <div style="font-size:11px;color:var(--ink-3);">第一阶段 · 破冰适应</div>
+            </div>
+          </div>
+          <div class="b-ticks">
+            <span class="b-tick now"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span>
+            <span class="b-tick major"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span>
+            <span class="b-tick major"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span>
+            <span class="b-tick major"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span>
+            <span class="b-tick major"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span><span class="b-tick"></span>
+            <span class="b-tick major"></span>
+          </div>
+          <div class="b-sync-foot">
+            <span>iCloud · 21:06 已同步</span>
+            <button class="btn-hairline" style="padding:4px 10px;font-size:11px;">同步健康</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Quiet Notion Paper Page -->
+      <main class="b-page">
+        <div>
+          <div class="b-nav-row">
+            <div class="b-nav-links">
+              <span class="b-nav-link active">今日手账</span>
+              <span class="b-nav-link">健康趋势</span>
+              <span class="b-nav-link">饮食与打卡</span>
+              <span class="b-nav-link">六十日复盘</span>
+            </div>
+            <span class="pill-ok">三项红线安全</span>
+          </div>
+
+          <div class="b-header-block">
+            <div>
+              <div class="b-date-kicker">2026 年 12 月 8 日 · 星期二</div>
+              <h1 class="b-h1">今天保持稳步，先护好小腿</h1>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-hairline" data-meal="450,45">+ 记一餐</button>
+              <button class="btn-obsidian" data-water="250">+250 ml 饮水</button>
+            </div>
+          </div>
+
+          <!-- Borderless Clean 4-Metric Band -->
+          <div class="b-health-strip">
+            <div>
+              <div class="b-stat-lbl">步数</div>
+              <div class="b-stat-val tnum">8,902<small>步</small></div>
+              <div class="b-stat-foot">7日均 8,802 · 峰值 20.3k</div>
+            </div>
+            <div>
+              <div class="b-stat-lbl">活动能量</div>
+              <div class="b-stat-val tnum">289<small>kcal</small></div>
+              <div class="b-stat-foot">目标 500–700 kcal</div>
+            </div>
+            <div>
+              <div class="b-stat-lbl">步行与跑步</div>
+              <div class="b-stat-val tnum">6.21<small>km</small></div>
+              <div class="b-stat-foot">Apple 健康自动汇总</div>
+            </div>
+            <div>
+              <div class="b-stat-lbl">已爬楼层</div>
+              <div class="b-stat-val tnum">2<small>层</small></div>
+              <div class="b-stat-foot">周二爬楼日 · 只上不下</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="b-two-col">
+          <!-- Left Stream: Nutrition -->
+          <div style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="b-sec-label">
+                <span>能量与饮水进度</span>
+                <span style="font-weight:400;">红线 1500–1600 kcal</span>
+              </div>
+              <div class="metric-rows" style="gap:16px;">
+                <div>
+                  <div class="m-row-top">
+                    <span class="m-row-name">热量摄入</span>
+                    <span class="m-row-val tnum"><em data-bind="cal" style="font-style:normal;">1000</em> <span>/ 1600 kcal</span></span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" data-bar="cal" style="width:62%;"></div>
+                    <div class="bar-tick" style="left:87.5%;"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="m-row-top">
+                    <span class="m-row-name">优质蛋白</span>
+                    <span class="m-row-val tnum"><em data-bind="pro" style="font-style:normal;">64</em> <span>/ 120 g</span></span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" data-bar="pro" style="width:53%;"></div></div>
+                </div>
+                <div>
+                  <div class="m-row-top">
+                    <span class="m-row-name">白开水饮水</span>
+                    <span class="m-row-val tnum"><em data-bind="water" style="font-style:normal;">1750</em> <span>/ 3000 ml</span></span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" data-bar="water" style="width:58%;"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--hairline);display:flex;flex-direction:column;gap:6px;font-size:12px;">
+              <div style="display:flex;justify-content:space-between;color:var(--ink-2);">
+                <span>标准早餐 · 2 煮蛋 + 无糖豆浆 + 玉米</span><span class="tnum" style="color:var(--ink-3);">400 kcal · 22g</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;color:var(--ink-2);">
+                <span>食堂 211 午餐 · 半拳饭 + 过油素菜 + 瘦肉</span><span class="tnum" style="color:var(--ink-3);">600 kcal · 42g</span>
+              </div>
+            </div>
+
+            <div class="b-soft-well" style="margin-top:14px;">
+              <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:8px;">食堂快捷记账</div>
+              <div class="quick-chips">
+                <button class="btn-chip" data-meal="400,22">标准早餐 400</button>
+                <button class="btn-chip" data-meal="600,42">211 午餐 600</button>
+                <button class="btn-chip" data-meal="450,45">高蛋白晚餐 450</button>
+                <button class="btn-chip" data-meal="150,28">即食鸡胸 150</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Stream: Training & Calf Protection -->
+          <div style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="b-sec-label">
+                <span>今日训练 · 55 分钟</span>
+                <span style="font-weight:400;">护小腿优先</span>
+              </div>
+              <div class="b-soft-well" style="margin-bottom:14px;">
+                <div style="font-size:13.5px;font-weight:600;color:var(--ink-1);">爬楼梯 30 min + 操场排酸 25 min</div>
+                <div style="font-size:12px;color:var(--ink-2);line-height:1.6;margin-top:6px;">
+                  乘电梯下楼，严禁徒步下楼伤膝盖；全脚掌轻柔落地，跑后扶墙弓箭步拉小腿肚与比目鱼肌每侧 30s×2。
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:3px;">
+                <label class="check-item"><span class="check-box"></span><span class="check-label">完成今日爬楼与排酸有氧</span></label>
+                <label class="check-item"><span class="check-box"></span><span class="check-label">跑后小腿与比目鱼肌拉伸</span></label>
+                <label class="check-item done"><span class="check-box">✓</span><span class="check-label">睡前保肌 · 徒手深蹲 3×15</span></label>
+                <label class="check-item"><span class="check-box"></span><span class="check-label">睡前保肌 · 俯卧撑 3×12 + 平板 3×45s</span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="b-bottom-bar">
+          <div style="display:flex;align-items:center;gap:14px;font-size:12px;color:var(--ink-2);">
+            <span>昨晚睡眠 <strong class="tnum" style="color:var(--ink-1);margin-left:4px;">7.5 h</strong></span>
+            <span style="color:var(--ink-4);">·</span>
+            <span>小腿与膝盖：</span>
+            <div class="seg-mini">
+              <button class="active">状态正常</button>
+              <button>轻微酸胀</button>
+              <button>刺痛预警</button>
+            </div>
+          </div>
+          <span style="font-size:11.5px;color:var(--ink-3);">自动落盘至 halcyon-journal.json</span>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ==================== OPTION C ==================== -->
+  <section class="option-wrap" data-opt="c">
+    <div class="option-head">
+      <div class="option-badge">
+        <span class="option-letter">方案 C</span>
+        <span class="option-name">无界通栏光影舞台 · Atmospheric Stage</span>
+      </div>
+      <span class="option-desc">拆掉硬框 · 顶部全宽白瓷轻羽与水晶水露自然渐隐融进主区 · 下方三列清透磨砂工作台一屏全览</span>
+    </div>
+
+    <div class="mac-window win-c paper-grain">
+      <!-- Borderless Full-Bleed Top Hero Stage -->
+      <section class="c-hero-stage">
+        <img class="c-hero-bg" src="./assets/hero-c.jpg" alt="Porcelain feather and frosted crystal droplet" />
+        <div class="c-hero-fade"></div>
+
+        <div class="c-topbar">
+          <div class="c-top-left">
+            <div class="traffic-lights"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span></div>
+            <span style="font-size:14px;font-weight:600;letter-spacing:-0.01em;">Halcyon</span>
+          </div>
+          <nav class="c-top-nav">
+            <span class="active">今日手账</span>
+            <span>健康趋势</span>
+            <span>饮食与打卡</span>
+            <span>六十日冲刺</span>
+          </nav>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="pill-ok">状态平稳</span>
+            <button class="btn-hairline">刷新同步</button>
+          </div>
+        </div>
+
+        <div class="c-hero-content">
+          <div class="c-hero-left">
+            <div class="c-kicker">
+              <strong>2026 年 12 月 8 日 · 星期二</strong>
+              <span>·</span>
+              <span>六十日冲刺第 1 天</span>
+              <span>·</span>
+              <span>当前 80.0 kg → 目标 70–72 kg</span>
+            </div>
+            <div class="c-big-row">
+              <div class="c-big-metric">
+                <div class="lbl">今日活动能量</div>
+                <div class="val tnum">289<small>kcal</small></div>
+              </div>
+              <div class="c-big-metric secondary">
+                <div class="lbl">今日步数</div>
+                <div class="val tnum">8,902<small>步</small></div>
+              </div>
+              <div class="c-big-metric secondary">
+                <div class="lbl">步行 + 跑步</div>
+                <div class="val tnum">6.21<small>km</small></div>
+              </div>
+              <div class="c-big-metric secondary">
+                <div class="lbl">已爬楼层</div>
+                <div class="val tnum">2<small>层</small></div>
+              </div>
+            </div>
+            <div class="c-hero-actions">
+              <button class="btn-obsidian" data-water="250">+250 ml 饮水（当前 <span data-bind="water" class="tnum">1750</span> ml）</button>
+              <button class="btn-hairline" data-meal="600,42">+ 211 午餐 600</button>
+              <button class="btn-hairline" data-meal="450,45">+ 高蛋白晚餐 450</button>
+            </div>
+          </div>
+
+          <div class="c-floating-pill">
+            <span>Apple 健康</span>
+            <strong>21:06 已同步</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Lower 3-Column Frosted Cards -->
+      <section class="c-grid">
+        <!-- Col 1: Energy & Protein -->
+        <div class="glass-card c-card">
+          <div>
+            <div class="a-card-head">
+              <span class="a-card-title">今日能量账本</span>
+              <span class="a-card-sub">缺口 700–900</span>
+            </div>
+            <div class="metric-rows" style="gap:15px;">
+              <div>
+                <div class="m-row-top">
+                  <span class="m-row-name">热量摄入</span>
+                  <span class="m-row-val tnum"><em data-bind="cal" style="font-style:normal;">1000</em> <span>/ 1600</span></span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" data-bar="cal" style="width:62%;"></div>
+                  <div class="bar-tick" style="left:87.5%;"></div>
+                </div>
+              </div>
+              <div>
+                <div class="m-row-top">
+                  <span class="m-row-name">优质蛋白</span>
+                  <span class="m-row-val tnum"><em data-bind="pro" style="font-style:normal;">64</em> <span>/ 120 g</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" data-bar="pro" style="width:53%;"></div></div>
+              </div>
+              <div>
+                <div class="m-row-top">
+                  <span class="m-row-name">白开水饮水</span>
+                  <span class="m-row-val tnum"><em data-bind="water" style="font-style:normal;">1750</em> <span>/ 3000 ml</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" data-bar="water" style="width:58%;"></div></div>
+              </div>
+              <div>
+                <div class="m-row-top">
+                  <span class="m-row-name">活动消耗</span>
+                  <span class="m-row-val tnum">289 <span>/ 600 kcal</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:48%;"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="padding-top:12px;border-top:1px solid var(--hairline);display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
+            <div style="display:flex;justify-content:space-between;color:var(--ink-2);"><span>标准早餐</span><span class="tnum" style="color:var(--ink-3);">400 kcal · 22g</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--ink-2);"><span>食堂 211 午餐</span><span class="tnum" style="color:var(--ink-3);">600 kcal · 42g</span></div>
+            <div style="color:var(--ink-3);margin-top:4px;">底线 1400 kcal · 严禁含糖饮料、油炸与夜宵</div>
+          </div>
+        </div>
+
+        <!-- Col 2: Today's Campus Routine -->
+        <div class="glass-card c-card">
+          <div>
+            <div class="a-card-head">
+              <span class="a-card-title">周二课表 · 护小腿</span>
+              <span class="a-card-sub">第一阶段 · 55 min</span>
+            </div>
+            <div class="a-plan-box">
+              <div class="a-plan-title">爬楼梯 30 min + 操场排酸 25 min</div>
+              <div class="a-plan-note">严守「只上不下」乘电梯下楼；全脚掌落地、跑后扶墙弓箭步拉小腿肚与比目鱼肌。</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:3px;">
+              <label class="check-item"><span class="check-box"></span><span class="check-label">今日有氧课表完成</span></label>
+              <label class="check-item"><span class="check-box"></span><span class="check-label">跑后 10 分钟深度拉伸</span></label>
+              <label class="check-item done"><span class="check-box">✓</span><span class="check-label">睡前深蹲 3×15</span></label>
+              <label class="check-item"><span class="check-box"></span><span class="check-label">俯卧撑 3×12 · 平板 3×45s</span></label>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--hairline);">
+            <span style="font-size:11.5px;color:var(--ink-3);">厚底缓震慢跑鞋</span>
+            <span style="font-size:11.5px;color:var(--celadon);font-weight:500;">保肌进度 1 / 3</span>
+          </div>
+        </div>
+
+        <!-- Col 3: 7-Day Rhythm & Safety Redlines -->
+        <div class="glass-card c-card">
+          <div>
+            <div class="a-card-head">
+              <span class="a-card-title">近七日步数节律</span>
+              <span class="a-card-sub">峰值 20.3k</span>
+            </div>
+            <div class="bars-7d">
+              <div class="bar-col"><div class="stick" style="height:24%;"></div><span class="d">02</span></div>
+              <div class="bar-col"><div class="stick" style="height:19%;"></div><span class="d">03</span></div>
+              <div class="bar-col hi"><div class="stick" style="height:54%;"></div><span class="d">04</span></div>
+              <div class="bar-col hi"><div class="stick" style="height:100%;"></div><span class="d">05</span></div>
+              <div class="bar-col"><div class="stick" style="height:31%;"></div><span class="d">06</span></div>
+              <div class="bar-col"><div class="stick" style="height:31%;"></div><span class="d">07</span></div>
+              <div class="bar-col today"><div class="stick" style="height:44%;"></div><span class="d">今日</span></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;">
+              <div style="background:var(--subtle-well);border-radius:9px;padding:9px 11px;">
+                <div style="font-size:10.5px;color:var(--ink-3);">7 日日均步数</div>
+                <div class="tnum" style="font-size:14px;font-weight:600;margin-top:2px;">8,802 步</div>
+              </div>
+              <div style="background:var(--subtle-well);border-radius:9px;padding:9px 11px;">
+                <div style="font-size:10.5px;color:var(--ink-3);">7 日日均消耗</div>
+                <div class="tnum" style="font-size:14px;font-weight:600;margin-top:2px;">257 kcal</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="padding-top:14px;border-top:1px solid var(--hairline);display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;color:var(--ink-2);">昨晚睡眠（红线 ≥7.5h）</span>
+              <strong class="tnum" style="font-size:13px;">7.5 h</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;color:var(--ink-2);">小腿体感</span>
+              <div class="seg-mini">
+                <button class="active">正常</button>
+                <button>酸胀</button>
+                <button>刺痛</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  // Shared live interactive state across A, B, C so every click responds realistically
+  const state = { cal: 1000, pro: 64, water: 1750 };
+
+  function syncUI() {
+    document.querySelectorAll('[data-bind="cal"]').forEach(el => el.textContent = state.cal);
+    document.querySelectorAll('[data-bind="pro"]').forEach(el => el.textContent = state.pro);
+    document.querySelectorAll('[data-bind="water"]').forEach(el => el.textContent = state.water);
+    document.querySelectorAll('[data-bar="cal"]').forEach(el => el.style.width = Math.min(100, state.cal / 1600 * 100) + '%');
+    document.querySelectorAll('[data-bar="pro"]').forEach(el => el.style.width = Math.min(100, state.pro / 120 * 100) + '%');
+    document.querySelectorAll('[data-bar="water"]').forEach(el => el.style.width = Math.min(100, state.water / 3000 * 100) + '%');
+  }
+
+  document.querySelectorAll('[data-water]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.water = Math.min(4000, state.water + Number(btn.dataset.water));
+      syncUI();
+    });
+  });
+
+  document.querySelectorAll('[data-meal]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [c, p] = btn.dataset.meal.split(',').map(Number);
+      state.cal += c;
+      state.pro += p;
+      syncUI();
+    });
+  });
+
+  document.querySelectorAll('.check-item').forEach(item => {
+    item.addEventListener('click', () => {
+      item.classList.toggle('done');
+      const box = item.querySelector('.check-box');
+      if (box) box.textContent = item.classList.contains('done') ? '✓' : '';
+    });
+  });
+
+  document.querySelectorAll('.seg-mini').forEach(seg => {
+    seg.querySelectorAll('button').forEach(b => {
+      b.addEventListener('click', () => {
+        seg.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+      });
+    });
+  });
+
+  // View mode switcher (All / A / B / C)
+  const gallery = document.getElementById('gallery');
+  function applyMode(m) {
+    document.querySelectorAll('#modeTabs .mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === m));
+    if (m === 'all') {
+      gallery.classList.remove('single-mode');
+      document.querySelectorAll('.option-wrap').forEach(w => w.classList.remove('is-focused'));
+    } else {
+      gallery.classList.add('single-mode');
+      document.querySelectorAll('.option-wrap').forEach(w => {
+        w.classList.toggle('is-focused', w.dataset.opt === m);
+      });
+    }
+  }
+  document.querySelectorAll('#modeTabs .mode-tab').forEach(tab => {
+    tab.addEventListener('click', () => applyMode(tab.dataset.mode));
+  });
+
+  // Support ?shot=a|b|c for crisp single-window export screenshots
+  const shot = new URLSearchParams(location.search).get('shot');
+  if (shot && ['a', 'b', 'c'].includes(shot)) {
+    applyMode(shot);
+    document.querySelector('.studio-bar').style.display = 'none';
+    document.querySelectorAll('.option-head').forEach(el => el.style.display = 'none');
+    document.body.style.padding = '24px';
+    document.body.style.display = 'flex';
+    document.body.style.alignItems = 'center';
+    document.body.style.justifyContent = 'center';
+  }
+</script>
+</body>
+</html>

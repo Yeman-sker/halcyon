@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+*.swp
+*~
+
+# Build artifacts & app bundles
+build/
+*.app/
+*.icns
+Halcyon
+
+# Design verification screenshots (large local captures)
+design/shots/
+design/shots-v*/
+
+# Local test & temp outputs
+*.log
+*.out
+coverage.txt
