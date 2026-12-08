@@ -11,6 +11,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"halcyon/internal/journal"
 )
 
 func main() {
@@ -95,19 +97,36 @@ func runVerifyCapture(app *halcyonApp, outDir string) {
 
 	// Seed clean isolated sandbox state matching v3 screenshots.
 	applyAndCapture("01-today", func() {
-		d := app.todayEntry()
-		d.WaterMl = 1750
-		d.SleepHours = 7.5
-		d.Strength.Squats = true
-		d.Strength.Pushups = true
-		d.Strength.Plank = true
-		if len(d.Meals) == 0 {
-			app.addPresetMeal("早餐", "标准早餐", 400, 22)
-			app.addPresetMeal("午餐", "211 午餐", 600, 42)
-			d.Meals[0].LoggedAt = "08:15"
-			d.Meals[1].LoggedAt = "12:20"
-		}
+		app.mutateAndPersist(func(st *journal.Store) {
+			d := st.Day(app.todayStr)
+			d.WaterMl = 1750
+			d.SleepHours = 7.5
+			d.Strength.Squats = true
+			d.Strength.Pushups = true
+			d.Strength.Plank = true
+			if len(d.Meals) == 0 {
+				d.AddMeal("早餐", "标准早餐", 400, 22, "08:15")
+				d.AddMeal("午餐", "211 午餐", 600, 42, "12:20")
+			}
+		})
 		app.switchPage(pageToday)
+	})
+
+	// 1b. Today with Cindy dynamic CoachDirective (exam_care badge + note).
+	applyAndCapture("01b-today-coach", func() {
+		d := app.todayEntry()
+		d.Coach = &journal.CoachDirective{
+			WorkoutTitle:  "操场轻松快走 45m",
+			WorkoutDetail: "备考日控心率 125 · 全脚掌轻落 · 穿缓震鞋",
+			Note:          "今晚 23:00 前入睡保精力，晚饭补足优质蛋白与半拳慢碳。",
+			Mode:          journal.CoachModeExamCare,
+			UpdatedAt:     app.today.Format(time.RFC3339),
+		}
+	})
+
+	// Clear coach directive before capturing standard drawers & redline views.
+	app.win.Update(func() {
+		app.todayEntry().Coach = nil
 	})
 
 	// 2. Slide-over frosted Share Poster drawer open on Today (live WYSIWYG preview).

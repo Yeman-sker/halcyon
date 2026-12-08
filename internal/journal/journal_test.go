@@ -1,9 +1,11 @@
 package journal
 
 import (
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -176,5 +178,102 @@ func TestMigrateLegacyDefaultBaselinePreservesUserLogs(t *testing.T) {
 	}
 	if len(st2.WeeklyCheckins) != 2 || st2.WeeklyCheckins[1].WeightKg != 82.8 {
 		t.Fatalf("manual weekly checkins were altered: %+v", st2.WeeklyCheckins)
+	}
+}
+
+func TestCoachDirectiveRoundTripAndEffectiveSchedule(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "halcyon-journal.json")
+	st, err := Update(path, func(s *Store) error {
+		d := s.Day("2026-12-09")
+		d.Coach = &CoachDirective{
+			WorkoutTitle:  "操场轻松快走 40m",
+			WorkoutDetail: "明天考试保精力 · 心率 125 左右即可",
+			Note:          "今晚早睡 7.5h，晚饭多补半拳慢碳",
+			Mode:          CoachModeExamCare,
+			UpdatedAt:     "2026-12-09T09:00:00+08:00",
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Update with coach directive: %v", err)
+	}
+
+	reloaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Reload with coach directive: %v", err)
+	}
+	day := reloaded.Day("2026-12-09")
+	if day.Coach == nil || day.Coach.Mode != CoachModeExamCare || day.Coach.BadgeLabel() != "备考保精力" {
+		t.Fatalf("unexpected coach directive: %+v", day.Coach)
+	}
+	eff := EffectiveSchedule(time.Wednesday, 1, *day)
+	if !eff.CoachOverride || eff.Title != "操场轻松快走 40m" || eff.Badge != "备考保精力" || eff.Note == "" {
+		t.Fatalf("EffectiveSchedule mismatch: %+v", eff)
+	}
+
+	// Empty CoachDirective should normalize cleanly back to nil.
+	st, err = Update(path, func(s *Store) error {
+		s.Day("2026-12-09").Coach = &CoachDirective{Mode: CoachModeNormal}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Clear coach via empty directive: %v", err)
+	}
+	if st.Day("2026-12-09").Coach != nil {
+		t.Fatalf("expected empty CoachDirective to normalize to nil, got %+v", st.Day("2026-12-09").Coach)
+	}
+}
+
+func TestConcurrentUpdateFlockMergeSafety(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "concurrent-journal.json")
+	if err := NewDefault().Save(path); err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 16
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		idx := i
+		go func() {
+			defer wg.Done()
+			_, err := Update(path, func(s *Store) error {
+				d := s.Day("2026-12-09")
+				d.WaterMl += 100
+				d.AddMeal("加餐", fmt.Sprintf("item-%d", idx), 50, 5, "12:00")
+				if idx == 0 {
+					d.Coach = &CoachDirective{
+						WorkoutTitle: "并发写入课表",
+						Mode:         CoachModeRecovery,
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				errs <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent Update failed: %v", err)
+	}
+
+	final, err := Load(path)
+	if err != nil {
+		t.Fatalf("final Load failed: %v", err)
+	}
+	d := final.Day("2026-12-09")
+	if d.WaterMl != workers*100 {
+		t.Fatalf("WaterMl = %d, want %d (lost concurrent update!)", d.WaterMl, workers*100)
+	}
+	if len(d.Meals) != workers {
+		t.Fatalf("Meals count = %d, want %d (lost concurrent meal!)", len(d.Meals), workers)
+	}
+	if d.Coach == nil || d.Coach.WorkoutTitle != "并发写入课表" {
+		t.Fatalf("CoachDirective lost during concurrent writes: %+v", d.Coach)
 	}
 }

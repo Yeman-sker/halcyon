@@ -4,10 +4,12 @@
 *~
 
 # Build artifacts & app bundles
+.build/
 build/
 *.app/
 *.icns
-Halcyon
+/Halcyon
+/halcyonctl
 
 # Design verification screenshots (large local captures)
 design/shots/

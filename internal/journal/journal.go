@@ -118,6 +118,59 @@ func (s StrengthChecklist) AllDone() bool {
 	return s.Squats && s.Pushups && s.Plank
 }
 
+const (
+	CoachModeNormal   = "normal"
+	CoachModeExamCare = "exam_care"
+	CoachModeRecovery = "recovery"
+)
+
+// CoachDirective stores optional daily coaching overrides written by Cindy.
+// All fields use omitempty so existing journals remain 100% compatible.
+type CoachDirective struct {
+	WorkoutTitle  string `json:"workoutTitle,omitempty"`  // Overrides today's default workout title when non-empty
+	WorkoutDetail string `json:"workoutDetail,omitempty"` // Overrides today's default workout subtitle/guidance
+	Note          string `json:"note,omitempty"`          // Short restrained coach reminder from Cindy
+	Mode          string `json:"mode,omitempty"`          // normal / exam_care / recovery
+	UpdatedAt     string `json:"updatedAt,omitempty"`
+}
+
+// ValidCoachMode reports whether mode is empty or one of the supported values.
+func ValidCoachMode(mode string) bool {
+	switch strings.TrimSpace(mode) {
+	case "", CoachModeNormal, CoachModeExamCare, CoachModeRecovery:
+		return true
+	default:
+		return false
+	}
+}
+
+// IsEmpty reports whether the directive has no active overrides or notes.
+func (c *CoachDirective) IsEmpty() bool {
+	if c == nil {
+		return true
+	}
+	mode := strings.TrimSpace(c.Mode)
+	return strings.TrimSpace(c.WorkoutTitle) == "" &&
+		strings.TrimSpace(c.WorkoutDetail) == "" &&
+		strings.TrimSpace(c.Note) == "" &&
+		(mode == "" || mode == CoachModeNormal)
+}
+
+// BadgeLabel returns the compact badge label shown on the Today workout card.
+func (c *CoachDirective) BadgeLabel() string {
+	if c == nil || c.IsEmpty() {
+		return ""
+	}
+	switch strings.TrimSpace(c.Mode) {
+	case CoachModeExamCare:
+		return "备考保精力"
+	case CoachModeRecovery:
+		return "恢复降载"
+	default:
+		return "Cindy 调整"
+	}
+}
+
 // DayEntry stores daily nutrition, hydration, workout, and recovery logs.
 type DayEntry struct {
 	Date         string            `json:"date"`
@@ -130,6 +183,39 @@ type DayEntry struct {
 	LegStatus    LegStatus         `json:"legStatus"`
 	Hypoglycemia bool              `json:"hypoglycemia"`
 	Notes        string            `json:"notes,omitempty"`
+	Coach        *CoachDirective   `json:"coach,omitempty"`
+}
+
+// AddMeal appends a meal entry and returns it.
+func (d *DayEntry) AddMeal(slot, name string, cal, pro int, loggedAt string) MealEntry {
+	if strings.TrimSpace(loggedAt) == "" {
+		loggedAt = time.Now().Format("15:04")
+	}
+	m := MealEntry{
+		ID:       fmt.Sprintf("m-%d", time.Now().UnixNano()),
+		Slot:     strings.TrimSpace(slot),
+		Name:     strings.TrimSpace(name),
+		Calories: cal,
+		ProteinG: pro,
+		LoggedAt: strings.TrimSpace(loggedAt),
+	}
+	d.Meals = append(d.Meals, m)
+	return m
+}
+
+// RemoveMeal removes the meal matching id and reports whether one was deleted.
+func (d *DayEntry) RemoveMeal(id string) bool {
+	out := d.Meals[:0]
+	removed := false
+	for _, m := range d.Meals {
+		if m.ID == id && !removed {
+			removed = true
+			continue
+		}
+		out = append(out, m)
+	}
+	d.Meals = out
+	return removed
 }
 
 // TotalCalories sums meal calories for the day.
@@ -283,6 +369,9 @@ func (s *Store) normalize() {
 		if entry.LegStatus == "" {
 			entry.LegStatus = LegNormal
 		}
+		if entry.Coach != nil && entry.Coach.IsEmpty() {
+			entry.Coach = nil
+		}
 	}
 	if len(s.WeeklyCheckins) == 0 {
 		s.WeeklyCheckins = []WeeklyCheckin{
@@ -302,9 +391,40 @@ func (s *Store) normalize() {
 	})
 }
 
-// Save writes the journal atomically via a temporary file in the same
-// directory so iCloud Drive never observes a partial write.
+// Save writes the journal atomically under a same-directory flock so Halcyon
+// GUI and halcyonctl never corrupt the shared iCloud Drive JSON file.
 func (s *Store) Save(path string) error {
+	return withFileLock(path, func() error {
+		return s.saveUnlocked(path)
+	})
+}
+
+// Update atomically loads the latest on-disk journal under an exclusive flock,
+// applies fn to mutate it, and writes it back via temp-file rename. Concurrent
+// GUI actions and halcyonctl commands never overwrite each other's changes.
+func Update(path string, fn func(*Store) error) (*Store, error) {
+	var updated *Store
+	err := withFileLock(path, func() error {
+		st, err := Load(path)
+		if err != nil {
+			return err
+		}
+		if err := fn(st); err != nil {
+			return err
+		}
+		if err := st.saveUnlocked(path); err != nil {
+			return err
+		}
+		updated = st
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+func (s *Store) saveUnlocked(path string) error {
 	s.normalize()
 	s.UpdatedAt = time.Now().Format(time.RFC3339)
 
@@ -495,6 +615,61 @@ func ScheduleForWeekday(w time.Weekday, phase int, leg LegStatus) DaySchedule {
 			GearReminder: "明日周一早晨记得空腹记录体重与腰围",
 		}
 	}
+}
+
+// EffectiveDaySchedule merges the weekday default workout protocol with any
+// dynamic CoachDirective written by Cindy for the day.
+type EffectiveDaySchedule struct {
+	Base          DaySchedule
+	Title         string
+	Detail        string
+	Duration      string
+	Note          string
+	Mode          string
+	Badge         string
+	CoachOverride bool
+}
+
+// EffectiveSchedule returns the concise daily workout title, subtitle, and
+// optional Cindy coach override/note for the given weekday and day entry.
+func EffectiveSchedule(w time.Weekday, phase int, day DayEntry) EffectiveDaySchedule {
+	base := ScheduleForWeekday(w, phase, day.LegStatus)
+	var hero, sub, dur string
+	switch w {
+	case time.Monday, time.Wednesday, time.Friday:
+		if phase >= 2 {
+			hero, sub, dur = "操场进阶慢跑 55m", "连续慢跑或间歇变速 · 穿缓震鞋", "55 min"
+		} else {
+			hero, sub, dur = "操场走跑交替 60m", "全脚掌落地 · 小步高频 · 穿缓震鞋", "60 min"
+		}
+	case time.Tuesday, time.Thursday, time.Saturday:
+		hero, sub, dur = "爬楼 30m + 排酸 25m", "只上不下 · 电梯下楼 · 穿缓震鞋", "55 min"
+	default:
+		hero, sub, dur = "完全休息与拉伸", "全身放松 · 保证 7.5h 睡眠", "恢复日"
+	}
+
+	eff := EffectiveDaySchedule{
+		Base:     base,
+		Title:    hero,
+		Detail:   sub,
+		Duration: dur,
+		Mode:     CoachModeNormal,
+	}
+	if day.Coach != nil && !day.Coach.IsEmpty() {
+		eff.CoachOverride = true
+		eff.Badge = day.Coach.BadgeLabel()
+		if m := strings.TrimSpace(day.Coach.Mode); m != "" {
+			eff.Mode = m
+		}
+		if t := strings.TrimSpace(day.Coach.WorkoutTitle); t != "" {
+			eff.Title = t
+		}
+		if d := strings.TrimSpace(day.Coach.WorkoutDetail); d != "" {
+			eff.Detail = d
+		}
+		eff.Note = strings.TrimSpace(day.Coach.Note)
+	}
+	return eff
 }
 
 // SprintSummary captures overall progress along the 60-day journey.

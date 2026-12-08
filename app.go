@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -15,6 +17,42 @@ import (
 	"halcyon/internal/health"
 	"halcyon/internal/journal"
 )
+
+type healthDirStamp struct {
+	count      int
+	maxModNano int64
+	totalSize  int64
+}
+
+func statHealthDir(dir string) healthDirStamp {
+	if dir == "" {
+		return healthDirStamp{}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return healthDirStamp{}
+	}
+	var st healthDirStamp
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if !strings.HasPrefix(name, "health-") || !strings.HasSuffix(name, ".txt") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		st.count++
+		st.totalSize += info.Size()
+		if mt := info.ModTime().UnixNano(); mt > st.maxModNano {
+			st.maxModNano = mt
+		}
+	}
+	return st
+}
 
 type pageID string
 
@@ -56,6 +94,12 @@ type halcyonApp struct {
 	store      *journal.Store
 	saveErr    string
 	lastSaved  time.Time
+
+	// External file & date stamps for silent 2s hot-reload and midnight rollover
+	stampMu      sync.Mutex
+	journalStamp journal.FileStamp
+	healthStamp  healthDirStamp
+	watchedDate  string
 
 	page          pageID
 	activeMetric  trendMetric
@@ -126,8 +170,70 @@ func newHalcyonApp(syncDir, journalPath string, now time.Time) *halcyonApp {
 	if st.Migrated() {
 		a.persist()
 	}
+	a.recordJournalStamp()
+	a.stampMu.Lock()
+	a.watchedDate = todayStr
+	a.stampMu.Unlock()
 	a.reloadHealth(false)
 	return a
+}
+
+func (a *halcyonApp) recordJournalStamp() {
+	st := journal.StatFile(a.journalPath)
+	a.stampMu.Lock()
+	a.journalStamp = st
+	a.stampMu.Unlock()
+}
+
+func (a *halcyonApp) recordHealthStamp() {
+	st := statHealthDir(a.syncDir)
+	a.stampMu.Lock()
+	a.healthStamp = st
+	a.stampMu.Unlock()
+}
+
+// hasExternalChanges checks on-disk mtime/size and local date without
+// triggering any UI redraw. Safe to call from background polling goroutines.
+func (a *halcyonApp) hasExternalChanges(now time.Time) (dayChanged, journalChanged, healthChanged bool) {
+	nowDate := now.Format("2006-01-02")
+	curJ := journal.StatFile(a.journalPath)
+	curH := statHealthDir(a.syncDir)
+
+	a.stampMu.Lock()
+	dayChanged = nowDate != a.watchedDate
+	journalChanged = curJ != a.journalStamp
+	healthChanged = curH != a.healthStamp
+	a.stampMu.Unlock()
+	return dayChanged, journalChanged, healthChanged
+}
+
+// syncExternalChanges reloads changed on-disk journal/health data or rolls
+// over to a new local date. Must be called on the UI thread (or inside win.Update).
+func (a *halcyonApp) syncExternalChanges(now time.Time) bool {
+	dayChanged, journalChanged, healthChanged := a.hasExternalChanges(now)
+	if !dayChanged && !journalChanged && !healthChanged {
+		return false
+	}
+	if dayChanged {
+		a.today = now
+		a.todayStr = now.Format("2006-01-02")
+		a.checkinDate = nextMondayOrToday(now)
+		a.stampMu.Lock()
+		a.watchedDate = a.todayStr
+		a.stampMu.Unlock()
+	}
+	if journalChanged {
+		if st, err := journal.Load(a.journalPath); err == nil {
+			a.store = st
+			a.saveErr = ""
+		}
+		a.recordJournalStamp()
+	}
+	if healthChanged || dayChanged {
+		a.reloadHealth(false)
+	}
+	a.shareCacheKey = ""
+	return true
 }
 
 func nextMondayOrToday(now time.Time) string {
@@ -197,7 +303,7 @@ func (a *halcyonApp) currentPosterData() posterData {
 
 func (a *halcyonApp) ensureSharePreview() {
 	d := a.currentPosterData()
-	key := d.cacheKey()
+	key := d.CacheKey()
 	if key == a.shareCacheKey && a.sharePreviewBM != nil && len(a.sharePNG) > 0 {
 		return
 	}
@@ -270,6 +376,8 @@ func (a *halcyonApp) reloadHealth(notify bool) {
 	}
 	a.healthSnap = snap
 	a.healthErr = ""
+	a.recordHealthStamp()
+	a.shareCacheKey = ""
 
 	if d, exact, ok := snap.DayOrLatest(a.todayStr); ok && exact && d.HasSleep && d.SleepHours > 0 {
 		entry := a.todayEntry()
@@ -295,51 +403,108 @@ func (a *halcyonApp) persist() {
 	}
 	a.saveErr = ""
 	a.lastSaved = time.Now()
+	a.recordJournalStamp()
+	a.shareCacheKey = ""
+}
+
+// mutateAndPersist performs a flock-serialized read-modify-write against the
+// latest on-disk journal so GUI actions never overwrite concurrent updates
+// written by Cindy via halcyonctl.
+func (a *halcyonApp) mutateAndPersist(fn func(st *journal.Store)) {
+	updated, err := journal.Update(a.journalPath, func(st *journal.Store) error {
+		fn(st)
+		return nil
+	})
+	if err != nil {
+		// Fall back to in-memory mutation so UI remains responsive even if disk write fails.
+		fn(a.store)
+		a.saveErr = err.Error()
+		return
+	}
+	a.store = updated
+	a.saveErr = ""
+	a.lastSaved = time.Now()
+	a.recordJournalStamp()
+	a.shareCacheKey = ""
 }
 
 func (a *halcyonApp) addWater(delta int) {
-	d := a.todayEntry()
-	d.WaterMl += delta
-	if d.WaterMl < 0 {
-		d.WaterMl = 0
-	}
-	if d.WaterMl > 6000 {
-		d.WaterMl = 6000
-	}
+	a.mutateAndPersist(func(st *journal.Store) {
+		d := st.Day(a.todayStr)
+		d.WaterMl += delta
+		if d.WaterMl < 0 {
+			d.WaterMl = 0
+		}
+		if d.WaterMl > 6000 {
+			d.WaterMl = 6000
+		}
+	})
 	a.waterPulse++
-	a.persist()
 }
 
 func (a *halcyonApp) adjustSleep(delta float64) {
-	d := a.todayEntry()
-	next := d.SleepHours
-	if next == 0 {
-		next = 7.5
-	} else {
-		next += delta
-	}
-	next = math.Round(next*2) / 2
-	if next < 4 {
-		next = 4
-	}
-	if next > 12 {
-		next = 12
-	}
-	d.SleepHours = next
-	a.persist()
+	a.mutateAndPersist(func(st *journal.Store) {
+		d := st.Day(a.todayStr)
+		next := d.SleepHours
+		if next == 0 {
+			next = 7.5
+		} else {
+			next += delta
+		}
+		next = math.Round(next*2) / 2
+		if next < 4 {
+			next = 4
+		}
+		if next > 12 {
+			next = 12
+		}
+		d.SleepHours = next
+	})
+}
+
+func (a *halcyonApp) setCardioDone(done bool) {
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.Day(a.todayStr).CardioDone = done
+	})
+}
+
+func (a *halcyonApp) setStretchDone(done bool) {
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.Day(a.todayStr).StretchDone = done
+	})
+}
+
+func (a *halcyonApp) setStrengthAll(done bool) {
+	a.mutateAndPersist(func(st *journal.Store) {
+		d := st.Day(a.todayStr)
+		d.Strength.Squats = done
+		d.Strength.Pushups = done
+		d.Strength.Plank = done
+	})
+}
+
+func (a *halcyonApp) setLegStatus(status journal.LegStatus) {
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.Day(a.todayStr).LegStatus = status
+	})
+}
+
+func (a *halcyonApp) setHypoglycemia(flag bool) {
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.Day(a.todayStr).Hypoglycemia = flag
+	})
+}
+
+func (a *halcyonApp) setTodayNotes(notes string) {
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.Day(a.todayStr).Notes = notes
+	})
 }
 
 func (a *halcyonApp) addPresetMeal(slot, name string, cal, pro int) {
-	d := a.todayEntry()
-	d.Meals = append(d.Meals, journal.MealEntry{
-		ID:       fmt.Sprintf("m-%d", time.Now().UnixNano()),
-		Slot:     slot,
-		Name:     name,
-		Calories: cal,
-		ProteinG: pro,
-		LoggedAt: time.Now().Format("15:04"),
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.Day(a.todayStr).AddMeal(slot, name, cal, pro, time.Now().Format("15:04"))
 	})
-	a.persist()
 }
 
 func (a *halcyonApp) submitCustomMeal() {
@@ -373,15 +538,9 @@ func (a *halcyonApp) submitCustomMeal() {
 }
 
 func (a *halcyonApp) deleteMeal(id string) {
-	d := a.todayEntry()
-	out := d.Meals[:0]
-	for _, m := range d.Meals {
-		if m.ID != id {
-			out = append(out, m)
-		}
-	}
-	d.Meals = out
-	a.persist()
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.Day(a.todayStr).RemoveMeal(id)
+	})
 }
 
 func (a *halcyonApp) submitWeeklyCheckin() {
@@ -405,20 +564,43 @@ func (a *halcyonApp) submitWeeklyCheckin() {
 		waist = v
 	}
 	a.checkinErr = ""
-	a.store.UpsertWeeklyCheckin(journal.WeeklyCheckin{
+	ck := journal.WeeklyCheckin{
 		Date:     date,
 		WeightKg: math.Round(w*10) / 10,
 		WaistCm:  math.Round(waist*10) / 10,
 		Note:     strings.TrimSpace(a.checkinNote),
+	}
+	a.mutateAndPersist(func(st *journal.Store) {
+		st.UpsertWeeklyCheckin(ck)
 	})
 	a.checkinWeight = ""
 	a.checkinWaist = ""
 	a.checkinNote = ""
-	a.persist()
 	a.closeDrawer()
 }
 
 func (a *halcyonApp) startWatch(ctx context.Context) {
+	// 1. Silent 2s lightweight stat + midnight-rollover monitor (zero UI work unless changed).
+	go func() {
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				dayCh, jCh, hCh := a.hasExternalChanges(now)
+				if (dayCh || jCh || hCh) && a.win != nil {
+					t := now
+					a.win.Update(func() {
+						a.syncExternalChanges(t)
+					})
+				}
+			}
+		}
+	}()
+
+	// 2. Instant OS file-watcher on HealthSync directory for immediate hot-reload.
 	if a.syncDir == "" {
 		return
 	}
@@ -426,6 +608,7 @@ func (a *halcyonApp) startWatch(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	journalBase := filepath.Base(a.journalPath)
 	go func() {
 		defer w.Close()
 		for {
@@ -436,15 +619,19 @@ func (a *halcyonApp) startWatch(ctx context.Context) {
 			relevant := false
 			for _, ev := range events {
 				base := filepath.Base(ev.Path)
-				if strings.HasPrefix(base, "health-") && strings.HasSuffix(base, ".txt") {
+				if (strings.HasPrefix(base, "health-") && strings.HasSuffix(base, ".txt")) || base == journalBase {
 					relevant = true
 					break
 				}
 			}
 			if relevant && a.win != nil {
-				a.win.Update(func() {
-					a.reloadHealth(true)
-				})
+				now := time.Now()
+				dayCh, jCh, hCh := a.hasExternalChanges(now)
+				if dayCh || jCh || hCh {
+					a.win.Update(func() {
+						a.syncExternalChanges(now)
+					})
+				}
 			}
 		}
 	}()

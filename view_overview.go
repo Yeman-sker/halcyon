@@ -25,7 +25,7 @@ func (a *halcyonApp) renderTodayView(c *ui.Context) {
 	// Tier 2: Balanced Equal-Height Dual Frosted Cards (Today Rhythm | Weekday Routine)
 	ui.Grid(c).ColumnTracks(ui.Fr(1.06), ui.Fr(0.94)).Gap(20).Margin(20, 0, 0, 0).Children(func() {
 		a.renderTodayRhythmCol(c, day, plan)
-		a.renderTodayRoutineCol(c, day, sched)
+		a.renderTodayRoutineCol(c, day, sprint.Phase, sched)
 	})
 
 	// Tier 3: Full-Width Frosted Horizontal Card — Weekly 7-Day Visual Imprint
@@ -211,46 +211,85 @@ func (a *halcyonApp) renderTodayRhythmCol(c *ui.Context, day *journal.DayEntry, 
 	}).Justify(ui.SpaceBetween)
 }
 
-func (a *halcyonApp) renderTodayRoutineCol(c *ui.Context, day *journal.DayEntry, sched journal.DaySchedule) {
-	shortHero, shortSub, cardioDur := conciseRoutine(a.today.Weekday(), sched)
+func (a *halcyonApp) renderTodayRoutineCol(c *ui.Context, day *journal.DayEntry, phase int, sched journal.DaySchedule) {
+	eff := journal.EffectiveSchedule(a.today.Weekday(), phase, *day)
+	hasNote := eff.Note != ""
 
 	GlassCard(c.Key("today-routine-card"), 18, 22, func() {
 		ui.Column(c).Children(func() {
-			// Card Header matching left card structure
-			hdr := ui.Row(c.Key("routine-hdr")).Justify(ui.SpaceBetween).AlignItems(ui.Center).Margin(0, 0, 14, 0)
+			// Card Header matching left card structure + optional subtle Cindy badge
+			hdr := ui.Row(c.Key("routine-hdr")).Justify(ui.SpaceBetween).AlignItems(ui.Center).Margin(0, 0, 12, 0)
 			hdr.Children(func() {
 				ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 					AnimatedKubaiIcon(c.Key("ic"), "dumbbell", 15.5, toneSlate, iconAnimOpt{Trigger: hdr.Hovered()})
 					ui.Text(c, sched.WeekdayCN+"课表").Font(fontSans).FontSize(14).FontWeight(600).LetterSpacing(-0.1).TextColor(ink1).SingleLine()
+					if eff.Badge != "" {
+						ui.Box(c).
+							Padding(2, 7).
+							Radius(radiusPill).
+							Background(colCobaltSoft).
+							Border(1, colCobaltBorder).
+							Children(func() {
+								ui.Text(c, eff.Badge).Font(fontSans).FontSize(10.5).FontWeight(500).TextColor(colCobalt).SingleLine()
+							})
+					}
 				})
 				if LinkButtonWithIcon(c.Key("open-rules-link"), "护小腿守则", "info", ink3, true).Clicked() {
 					a.openDrawer(drawerRules)
 				}
 			})
 
-			ui.Text(c, shortHero).Font(fontSans).FontSize(18).FontWeight(600).LetterSpacing(-0.35).TextColor(ink1).SingleLine()
-			ui.Text(c, shortSub).Font(fontSans).FontSize(12).TextColor(ink3).Margin(4, 0, 0, 0).SingleLine()
+			ui.Text(c, eff.Title).Font(fontSans).FontSize(18).FontWeight(600).LetterSpacing(-0.35).TextColor(ink1).SingleLine()
+			ui.Text(c, eff.Detail).Font(fontSans).FontSize(12).TextColor(ink3).Margin(4, 0, 0, 0).SingleLine()
+
+			if hasNote {
+				ui.Box(c).
+					FillWidth().
+					Margin(9, 0, 0, 0).
+					Padding(5, 10).
+					Radius(8).
+					Background(ui.RGBA(74, 120, 212, 0.055)).
+					BorderWidth(0, 0, 0, 2).
+					BorderColor(ui.RGBA(74, 120, 212, 0.42)).
+					Children(func() {
+						ui.Text(c, truncateRunes(eff.Note, 52)).
+							Font(fontSans).FontSize(11.5).LineHeight(1.38).TextColor(ink2)
+					})
+			}
 		})
 
-		ui.Box(c).Height(1).FillWidth().Background(colLine).Margin(14, 0, 14, 0)
+		divMargin := float32(14)
+		rowGap := float32(10)
+		if hasNote {
+			divMargin = 10
+			rowGap = 7
+		}
+		ui.Box(c).Height(1).FillWidth().Background(colLine).Margin(divMargin, 0, divMargin, 0)
 
-		// 3 ultra-clean routine check rows
+		// 3 ultra-clean routine check rows (merge-safe writes)
+		cardioDone := day.CardioDone
+		stretchDone := day.StretchDone
 		strengthDone := day.Strength.AllDone()
-		ui.Column(c).Gap(10).Children(func() {
-			if RoutineCheckRow(c, "chk-today-cardio", &day.CardioDone, "有氧课表", cardioDur) {
-				a.persist()
+		ui.Column(c).Gap(rowGap).Children(func() {
+			if RoutineCheckRow(c, "chk-today-cardio", &cardioDone, "有氧课表", eff.Duration) {
+				a.setCardioDone(cardioDone)
 			}
-			if RoutineCheckRow(c, "chk-today-stretch", &day.StretchDone, "小腿拉伸", "30s × 2") {
-				a.persist()
+			if RoutineCheckRow(c, "chk-today-stretch", &stretchDone, "小腿拉伸", "30s × 2") {
+				a.setStretchDone(stretchDone)
 			}
 			if RoutineCheckRow(c, "chk-today-strength", &strengthDone, "睡前保肌", "15 min") {
-				day.Strength.Squats = strengthDone
-				day.Strength.Pushups = strengthDone
-				day.Strength.Plank = strengthDone
-				a.persist()
+				a.setStrengthAll(strengthDone)
 			}
 		})
 	}).Justify(ui.SpaceBetween)
+}
+
+func truncateRunes(s string, maxRunes int) string {
+	r := []rune(s)
+	if len(r) <= maxRunes {
+		return s
+	}
+	return string(r[:maxRunes-1]) + "…"
 }
 
 // renderWeeklyImprintCard renders the lower full-width frosted horizontal card
@@ -438,17 +477,6 @@ func (a *halcyonApp) renderWeeklyImprintCard(c *ui.Context, recent []health.DayS
 	}).Margin(18, 0, 16, 0).Grow(1).MinHeight(144)
 }
 
-func conciseRoutine(w time.Weekday, sched journal.DaySchedule) (hero, sub, dur string) {
-	switch w {
-	case time.Monday, time.Wednesday, time.Friday:
-		return "操场走跑交替 60m", "全脚掌落地 · 小步高频 · 穿缓震鞋", "60 min"
-	case time.Tuesday, time.Thursday, time.Saturday:
-		return "爬楼 30m + 排酸 25m", "只上不下 · 电梯下楼 · 穿缓震鞋", "55 min"
-	default:
-		return "完全休息与拉伸", "全身放松 · 保证 7.5h 睡眠", "恢复日"
-	}
-}
-
 func (a *halcyonApp) renderTodayFootStrip(c *ui.Context, day *journal.DayEntry) {
 	sleepLabel := "7.5h"
 	if day.SleepHours > 0 {
@@ -490,13 +518,12 @@ func (a *halcyonApp) renderTodayFootStrip(c *ui.Context, day *journal.DayEntry) 
 				if SmoothSeg(c, "calf-seg", &legIdx, 48, true, "正常", "酸胀", "刺痛") {
 					switch legIdx {
 					case 1:
-						day.LegStatus = journal.LegMildSoreness
+						a.setLegStatus(journal.LegMildSoreness)
 					case 2:
-						day.LegStatus = journal.LegSharpPain
+						a.setLegStatus(journal.LegSharpPain)
 					default:
-						day.LegStatus = journal.LegNormal
+						a.setLegStatus(journal.LegNormal)
 					}
-					a.persist()
 				}
 			})
 

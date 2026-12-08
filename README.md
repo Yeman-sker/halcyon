@@ -13,9 +13,36 @@
    - 顶部悬浮磨砂胶囊导航（`今日 · 趋势 · 饮食 · 冲刺`）配备弹簧物理白色滑块，内嵌 28 枚正版 **Kubai Icons Duotone 逐层动态图标**（按 `<g data-l="N">` 预拆层缓存，悬停与点击触发克制的逐层旋转/跃出/掀盖微动效）；
    - 右侧磨砂滑出抽屉（快速记餐、护小腿守则、身体自检、自定义记餐、控卡准则、周一空腹复盘、两阶段说明、**今日成果分享海报**）支持背景虚化遮罩点击与 `Esc` 优雅关闭；
    - 热量/蛋白/饮水进度条与数字平滑缓动；首页 4 项指标悬停渐显 7 日均值/目标提示；趋势图支持指标切换平滑变形与鼠标悬停任意柱子实时跟随读数；`每日明细` 默认折叠点击平滑展开；饮食记录行悬停渐显删除按钮；支持一键导出或复制 `1200 × 1600` 竖版品牌分享海报 PNG（默认隐藏体重隐私开关）。
-3. **真实 Apple 健康同步与 iCloud 原子持久化**
-   - 自动读取、合并并监听 `~/Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/HealthSync/health-*.txt`（兼容 `sample\tSleep`）。
-   - 所有打卡与周复盘原子落盘至 `HealthSync/halcyon-journal.json`。
+3. **真实 Apple 健康同步、自动热刷新与 Cindy 教练联动**
+   - 自动读取、合并并静默监听 `~/Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/HealthSync/health-*.txt`（兼容 `sample\tSleep`）与 `halcyon-journal.json`（每 2 秒轻量检查文件变化与 0 点跨日自动切换，无变化零重绘开销）。
+   - 所有写入采用同目录 `flock` 文件锁 + 临时文件原子 rename，GUI 操作与外部 CLI 写入自动合并防覆盖。
+   - 当日 `CoachDirective` 支持由 Cindy 动态下发定制课表、模式标签（`Cindy 调整` / `备考保精力` / `恢复降载`）与简短叮嘱，实时呈现于首页课表卡。
+
+## 命令行控制桥 `halcyonctl`
+
+`cmd/halcyonctl` 提供零 GUI 依赖（`CGO_ENABLED=0`）的命令行接口，供 Cindy 或终端脚本读写当日手账、下发教练处方并导出 `1200 × 1600` 分享海报：
+
+```bash
+# 编译并安装到 ~/.local/bin/halcyonctl
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ~/.local/bin/halcyonctl ./cmd/halcyonctl
+
+# 读取融合后的当日状态（加 --json 供 Agent 解析）
+halcyonctl status --json
+
+# 记餐 / 饮水 / 训练 / 身体 / 体重里程碑
+halcyonctl meal add --slot 午餐 --name "211 鸡腿餐" --cal 600 --protein 42
+halcyonctl water add 250
+halcyonctl workout set --cardio=true --stretch=true
+halcyonctl body set --leg mild_soreness --sleep 7.5
+halcyonctl checkin add --weight 83.2 --waist 91.5
+
+# 下发或清除 Cindy 当日教练指令（桌面端 2 秒内自动热刷新）
+halcyonctl coach set --workout "操场轻松快走 45m" --detail "备考保精力 · 穿缓震鞋" --note "23 点前入睡" --mode exam_care
+halcyonctl coach clear
+
+# 导出 1200×1600 品牌分享海报 PNG
+halcyonctl poster --hide-weight=true
+```
 
 ## 快捷键
 

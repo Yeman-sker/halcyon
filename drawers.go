@@ -259,8 +259,9 @@ func (a *halcyonApp) renderDrawerBody(c *ui.Context) {
 
 		ui.Column(c).Margin(0, 0, 18, 0).Children(func() {
 			drawerSecLabel(c, "低血糖 / 代谢报警")
-			if RoutineCheckRow(c, "dr-hypo-chk", &day.Hypoglycemia, "今日出现头晕、眼前发黑或手抖", "") {
-				a.persist()
+			hypo := day.Hypoglycemia
+			if RoutineCheckRow(c, "dr-hypo-chk", &hypo, "今日出现头晕、眼前发黑或手抖", "") {
+				a.setHypoglycemia(hypo)
 			}
 		})
 
@@ -271,14 +272,14 @@ func (a *halcyonApp) renderDrawerBody(c *ui.Context) {
 
 		ui.Column(c).Children(func() {
 			drawerSecLabel(c, "今日手账随笔")
-			if ui.TextArea(c.Key("dr-notes"), &day.Notes).Placeholder("记录配速、食堂避坑或身体感受…").Height(76).Label("今日随笔").Changed() {
-				a.persist()
+			notes := day.Notes
+			if ui.TextArea(c.Key("dr-notes"), &notes).Placeholder("记录配速、食堂避坑或身体感受…").Height(76).Label("今日随笔").Changed() {
+				a.setTodayNotes(notes)
 			}
 		})
 	})
 
 	if GlazeButton(c.Key("dr-body-ok"), "确认").FillWidth().Clicked() {
-		a.persist()
 		a.closeDrawer()
 	}
 }

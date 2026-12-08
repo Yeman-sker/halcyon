@@ -134,3 +134,75 @@ day	Flights Climbed	2026-12-08 19:23:11 +0800	2026-12-08 19:23:32 +0800	2	count
 		t.Fatalf("persisted day mismatch: %+v", got)
 	}
 }
+
+func TestHotReloadMidnightRolloverAndMergeSafety(t *testing.T) {
+	tmpDir := t.TempDir()
+	journalPath := filepath.Join(tmpDir, "halcyon-journal.json")
+	loc := time.FixedZone("CST", 8*3600)
+	day1 := time.Date(2026, 12, 8, 23, 50, 0, 0, loc)
+
+	app := newHalcyonApp(tmpDir, journalPath, day1)
+	if err := app.store.Save(journalPath); err != nil {
+		t.Fatal(err)
+	}
+	app.recordJournalStamp()
+
+	// No external change yet -> hasExternalChanges must be false.
+	if d, j, h := app.hasExternalChanges(day1.Add(2 * time.Second)); d || j || h {
+		t.Fatalf("expected no external changes, got day=%v journal=%v health=%v", d, j, h)
+	}
+
+	// Simulate Cindy externally writing a CoachDirective + meal via halcyonctl.
+	_, err := journal.Update(journalPath, func(s *journal.Store) error {
+		d := s.Day("2026-12-08")
+		d.AddMeal("晚餐", "Cindy 推荐卤牛肉", 480, 46, "19:10")
+		d.Coach = &journal.CoachDirective{
+			WorkoutTitle:  "操场轻松快走 45m",
+			WorkoutDetail: "小腿微紧 · 今晚降载保恢复",
+			Note:          "走完拉伸比目鱼肌 2 组，23 点前入睡",
+			Mode:          journal.CoachModeRecovery,
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("external Update: %v", err)
+	}
+
+	// User clicks +250 ml in GUI BEFORE hot-reload ticks -> must merge without clobbering Cindy's writes!
+	app.addWater(250)
+	merged := app.todayEntry()
+	if merged.WaterMl != 250 || len(merged.Meals) != 1 || merged.Coach == nil || merged.Coach.WorkoutTitle != "操场轻松快走 45m" {
+		t.Fatalf("GUI mutation clobbered external Cindy updates: %+v", merged)
+	}
+
+	// Render view and verify Cindy coach badge + workout title + note render cleanly.
+	tt := ui.NewTester(app.view, 1280, 800)
+	tt.Advance(250 * time.Millisecond)
+	if !tt.HasText("恢复降载") || !tt.HasText("操场轻松快走 45m") || !tt.HasText("走完拉伸比目鱼肌") {
+		t.Fatalf("expected coach directive rendered in Today card; texts=%q", tt.Texts())
+	}
+
+	// Simulate another external write and verify hot-reload detects & applies it.
+	_, err = journal.Update(journalPath, func(s *journal.Store) error {
+		s.Day("2026-12-08").Coach.Mode = journal.CoachModeExamCare
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !app.syncExternalChanges(day1.Add(5 * time.Second)) {
+		t.Fatalf("expected syncExternalChanges to detect external journal edit")
+	}
+	if app.todayEntry().Coach.BadgeLabel() != "备考保精力" {
+		t.Fatalf("expected reloaded exam_care badge, got %+v", app.todayEntry().Coach)
+	}
+
+	// Simulate crossing midnight into 2026-12-09.
+	day2 := time.Date(2026, 12, 9, 0, 1, 0, 0, loc)
+	if !app.syncExternalChanges(day2) {
+		t.Fatalf("expected midnight rollover to trigger syncExternalChanges")
+	}
+	if app.todayStr != "2026-12-09" {
+		t.Fatalf("todayStr = %q, want 2026-12-09", app.todayStr)
+	}
+}
