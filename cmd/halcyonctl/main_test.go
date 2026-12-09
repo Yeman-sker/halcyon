@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -41,33 +43,86 @@ day	Flights Climbed	2026-12-09 08:00:00 +0800	2026-12-09 09:10:00 +0800	12	count
 		return code, out.String(), errBuf.String()
 	}
 
-	// 1. meal add & list & remove
-	code, out, errOut := execCLI("meal", "add", "--slot", "早餐", "--name", "水煮蛋+豆浆", "--cal", "400", "--protein", "24", "--time", "08:15", "--json")
+	// 1. meal add (with --photo & --note), meal photo --add, list, remove
+	srcImgPath := filepath.Join(tmp, "lunch.png")
+	{
+		im := image.NewRGBA(image.Rect(0, 0, 1600, 1200))
+		for y := 0; y < 1200; y++ {
+			for x := 0; x < 1600; x++ {
+				im.SetRGBA(x, y, color.RGBA{R: 225, G: 190, B: 155, A: 255})
+			}
+		}
+		f, err := os.Create(srcImgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, im); err != nil {
+			f.Close()
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+
+	code, out, errOut := execCLI("meal", "add", "--slot", "早餐", "--name", "水煮蛋+豆浆", "--cal", "400", "--protein", "24", "--time", "08:15", "--photo", srcImgPath, "--note", "蛋白充足", "--json")
 	if code != 0 {
 		t.Fatalf("meal add failed (%d): %s %s", code, out, errOut)
 	}
 	var addResp struct {
 		OK    bool `json:"ok"`
 		Added struct {
-			ID string `json:"id"`
+			ID     string   `json:"id"`
+			Photos []string `json:"photos"`
+			Note   string   `json:"note"`
 		} `json:"added"`
 		TotalCalories int `json:"totalCalories"`
 	}
 	if err := json.Unmarshal([]byte(out), &addResp); err != nil || !addResp.OK || addResp.Added.ID == "" || addResp.TotalCalories != 400 {
 		t.Fatalf("unexpected meal add json: %s (err=%v)", out, err)
 	}
+	if len(addResp.Added.Photos) != 1 || !strings.HasPrefix(addResp.Added.Photos[0], "meal-photos/2026-12-09/") || addResp.Added.Note != "蛋白充足" {
+		t.Fatalf("meal photo/note archive mismatch: %+v", addResp.Added)
+	}
 
-	code, out, _ = execCLI("meal", "add", "--slot", "午餐", "--name", "211 鸡腿餐", "--cal", "580", "--protein", "44")
-	if code != 0 || !strings.Contains(out, "980 kcal") {
+	code, out, _ = execCLI("meal", "add", "--slot", "午餐", "--name", "211 鸡腿餐", "--cal", "580", "--protein", "44", "--json")
+	if code != 0 {
 		t.Fatalf("second meal add unexpected (%d): %s", code, out)
 	}
+	var addResp2 struct {
+		Added struct {
+			ID string `json:"id"`
+		} `json:"added"`
+	}
+	_ = json.Unmarshal([]byte(out), &addResp2)
+
+	// Append 2 photos + note via `meal photo`
+	code, out, errOut = execCLI("meal", "photo", "--id", addResp2.Added.ID, "--add", srcImgPath, "--add", srcImgPath, "--note", "去皮鸡腿控油很稳", "--json")
+	if code != 0 || !strings.Contains(out, "去皮鸡腿控油很稳") {
+		t.Fatalf("meal photo failed (%d): %s %s", code, out, errOut)
+	}
+
 	code, out, _ = execCLI("meal", "list")
-	if code != 0 || !strings.Contains(out, "水煮蛋+豆浆") || !strings.Contains(out, "211 鸡腿餐") {
+	if code != 0 || !strings.Contains(out, "水煮蛋+豆浆") || !strings.Contains(out, "211 鸡腿餐") || !strings.Contains(out, "2图") {
 		t.Fatalf("meal list unexpected (%d): %s", code, out)
 	}
 	code, _, errOut = execCLI("meal", "remove", "--id", addResp.Added.ID, "--json")
 	if code != 0 {
 		t.Fatalf("meal remove failed (%d): %s", code, errOut)
+	}
+
+	// 1b. mealplan set / show / clear
+	code, out, errOut = execCLI("mealplan", "set",
+		"--headline", "今明高蛋白备菜",
+		"--meal", "今晚|番茄虾仁老豆腐蛋锅|少油快煮，汤清不腻",
+		"--meal", "明早|水煮蛋 + 无糖豆浆|顺手补半根玉米",
+		"--grocery", "巴沙鱼柳|明早盒马买，当天清",
+		"--bought", "老豆腐与鸡蛋|宿舍冰箱已备",
+		"--footnote", "轻提示 · 到点再和 Cindy 微调",
+		"--json")
+	if code != 0 || !strings.Contains(out, "番茄虾仁老豆腐蛋锅") || !strings.Contains(out, `"bought": true`) {
+		t.Fatalf("mealplan set failed (%d): %s %s", code, out, errOut)
+	}
+	if code, out, errOut = execCLI("mealplan", "show"); code != 0 || !strings.Contains(out, "[x] 老豆腐与鸡蛋") {
+		t.Fatalf("mealplan show failed (%d): %s %s", code, out, errOut)
 	}
 
 	// 2. water add & set (including negative delta)
@@ -135,6 +190,20 @@ day	Flights Climbed	2026-12-09 08:00:00 +0800	2026-12-09 09:10:00 +0800	12	count
 	}
 	if st.Sprint.CurrentWeightKg != 83.2 || st.Sprint.Phase2ThresholdKg != 79.0 || st.Sprint.ToPhase2Kg != 4.2 {
 		t.Fatalf("status sprint mismatch: %+v", st.Sprint)
+	}
+	if st.MealPlan == nil || len(st.MealPlan.Meals) != 2 || len(st.MealPlan.Groceries) != 2 {
+		t.Fatalf("status missing mealPlan: %+v", st.MealPlan)
+	}
+	if len(st.Nutrition.Meals) != 1 || len(st.Nutrition.Meals[0].Photos) != 2 || st.Nutrition.Meals[0].Note != "去皮鸡腿控油很稳" {
+		t.Fatalf("status missing meal photos/note: %+v", st.Nutrition.Meals)
+	}
+
+	// Verify mealplan clear
+	if code, _, errOut = execCLI("mealplan", "clear"); code != 0 {
+		t.Fatalf("mealplan clear failed: %s", errOut)
+	}
+	if code, out, _ = execCLI("mealplan", "show", "--json"); code != 0 || !strings.Contains(out, `"mealPlan": null`) {
+		t.Fatalf("expected cleared mealPlan, got: %s", out)
 	}
 
 	// Human readable status also succeeds

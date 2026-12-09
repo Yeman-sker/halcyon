@@ -75,6 +75,7 @@ const (
 	drawerWeightEntry drawerID = "weightEntry"
 	drawerStageRules  drawerID = "stageRules"
 	drawerShare       drawerID = "share"
+	drawerMealDetail  drawerID = "mealDetail"
 )
 
 var pageOrder = []pageID{pageToday, pageTrends, pageLog, pageSprint}
@@ -139,6 +140,10 @@ type halcyonApp struct {
 	shareStatus     string
 	shareStatusErr  bool
 	shareSavedPath  string
+
+	// Meal detail photo gallery drawer state
+	detailMealID   string
+	detailPhotoIdx int
 }
 
 func newHalcyonApp(syncDir, journalPath string, now time.Time) *halcyonApp {
@@ -271,6 +276,21 @@ func (a *halcyonApp) openDrawer(id drawerID) {
 	a.drawerOpen = true
 	a.mealErr = ""
 	a.checkinErr = ""
+}
+
+func (a *halcyonApp) openMealDetail(mealID string) {
+	a.detailMealID = mealID
+	a.detailPhotoIdx = 0
+	a.openDrawer(drawerMealDetail)
+}
+
+func (a *halcyonApp) toggleGroceryBought(idx int) {
+	a.mutateAndPersist(func(st *journal.Store) {
+		if st.MealPlan == nil || idx < 0 || idx >= len(st.MealPlan.Groceries) {
+			return
+		}
+		st.MealPlan.Groceries[idx].Bought = !st.MealPlan.Groceries[idx].Bought
+	})
 }
 
 func (a *halcyonApp) currentPosterData() posterData {

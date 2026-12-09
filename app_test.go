@@ -1,6 +1,9 @@
 package main
 
 import (
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -83,7 +86,58 @@ day	Flights Climbed	2026-12-08 19:23:11 +0800	2026-12-08 19:23:32 +0800	2	count
 		t.Fatalf("expected safety red-line pill '红线' when 刺痛 selected")
 	}
 
-	// Switch to 饮食 tab and log a preset meal.
+	// Seed MealPlan + meal with 2 archived photos so Log page tests new album & dual cards.
+	samplePhoto := filepath.Join(tmpDir, "src-meal.png")
+	{
+		img := image.NewRGBA(image.Rect(0, 0, 320, 240))
+		for y := 0; y < 240; y++ {
+			for x := 0; x < 320; x++ {
+				img.SetRGBA(x, y, color.RGBA{R: 210, G: 175, B: 140, A: 255})
+			}
+		}
+		f, err := os.Create(samplePhoto)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, img); err != nil {
+			f.Close()
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+	rel1, err := journal.ArchiveMealPhoto(journalPath, "2026-12-08", "m-photo-1", 1, samplePhoto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel2, err := journal.ArchiveMealPhoto(journalPath, "2026-12-08", "m-photo-1", 2, samplePhoto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.mutateAndPersist(func(st *journal.Store) {
+		st.MealPlan = &journal.MealPlanHint{
+			Headline: "今明清淡高蛋白",
+			Meals: []journal.PlannedMeal{
+				{Slot: "今晚", Title: "番茄虾仁老豆腐蛋锅", Detail: "少油快煮 · 补足蛋白"},
+			},
+			Groceries: []journal.GroceryItem{
+				{Name: "巴沙鱼柳", Note: "明早盒马买", Bought: false},
+			},
+		}
+		d := st.Day("2026-12-08")
+		d.Meals = append(d.Meals, journal.MealEntry{
+			ID:       "m-photo-1",
+			Slot:     "午餐",
+			Name:     "番茄虾仁豆腐锅",
+			Calories: 460,
+			ProteinG: 44,
+			LoggedAt: "12:20",
+			Photos:   []string{rel1, rel2},
+			Note:     "优质蛋白非常稳，汤底清淡控油满分。",
+		})
+	})
+
+	// Switch to 饮食 tab: verify hardcoded 6-tile presets are gone, MealPlan dual cards render,
+	// grocery toggle persists, and clicking meal opens Meal Detail photo drawer.
 	if err := tt.Click("饮食"); err != nil {
 		t.Fatalf("click 饮食: %v", err)
 	}
@@ -91,13 +145,42 @@ day	Flights Climbed	2026-12-08 19:23:11 +0800	2026-12-08 19:23:32 +0800	2	count
 	if app.page != pageLog {
 		t.Fatalf("page = %q, want %q", app.page, pageLog)
 	}
-	if err := tt.Click("标准早餐"); err != nil {
-		t.Fatalf("click 标准早餐: %v", err)
+	if tt.HasText("纯黑咖啡") || tt.HasText("211 午餐") {
+		t.Fatalf("expected hardcoded 6-tile presets removed from Log view")
+	}
+	if !tt.HasText("接下来吃什么") || !tt.HasText("备菜清单") || !tt.HasText("番茄虾仁老豆腐蛋锅") || !tt.HasText("巴沙鱼柳") {
+		t.Fatalf("expected MealPlan dual cards in Log view; got texts: %q", tt.Texts())
+	}
+
+	// Toggle grocery checkbox and verify persisted state.
+	if err := tt.Click("巴沙鱼柳"); err != nil {
+		t.Fatalf("click grocery item: %v", err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	if app.todayEntry().TotalCalories() != 400 {
-		t.Fatalf("TotalCalories = %d, want 400", app.todayEntry().TotalCalories())
+	if app.store.MealPlan == nil || !app.store.MealPlan.Groceries[0].Bought {
+		t.Fatalf("expected grocery item toggled bought=true")
 	}
+
+	// Click meal row to open slide-over Meal Detail photo gallery drawer.
+	if err := tt.Click("番茄虾仁豆腐锅"); err != nil {
+		t.Fatalf("click meal row: %v", err)
+	}
+	tt.Advance(300 * time.Millisecond)
+	if !app.drawerOpen || app.lastDrawer != drawerMealDetail || app.detailMealID != "m-photo-1" {
+		t.Fatalf("expected drawerMealDetail open, got open=%v id=%q meal=%q", app.drawerOpen, app.lastDrawer, app.detailMealID)
+	}
+	if !tt.HasText("Cindy 简评") || !tt.HasText("1 / 2") {
+		t.Fatalf("expected meal detail note and photo counter; texts=%q", tt.Texts())
+	}
+	if err := tt.Click("查看第 2 张照片"); err != nil {
+		t.Fatalf("click second photo thumbnail: %v", err)
+	}
+	tt.Advance(150 * time.Millisecond)
+	if app.detailPhotoIdx != 1 {
+		t.Fatalf("detailPhotoIdx = %d, want 1", app.detailPhotoIdx)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(300 * time.Millisecond)
 
 	// Switch to 趋势 tab and expand 每日明细.
 	if err := tt.Click("趋势"); err != nil {
@@ -130,8 +213,11 @@ day	Flights Climbed	2026-12-08 19:23:11 +0800	2026-12-08 19:23:32 +0800	2	count
 		t.Fatalf("reload persisted journal: %v", err)
 	}
 	got := reloaded.Day("2026-12-08")
-	if got.WaterMl != 250 || got.TotalCalories() != 400 || got.LegStatus != journal.LegSharpPain {
+	if got.WaterMl != 250 || got.TotalCalories() != 460 || got.LegStatus != journal.LegSharpPain {
 		t.Fatalf("persisted day mismatch: %+v", got)
+	}
+	if reloaded.MealPlan == nil || !reloaded.MealPlan.Groceries[0].Bought {
+		t.Fatalf("persisted MealPlan grocery toggle lost: %+v", reloaded.MealPlan)
 	}
 }
 

@@ -71,6 +71,8 @@ func run(args []string, stdout, stderr io.Writer, nowFn func() time.Time) int {
 		cmdErr = cmdCheckin(opts, rest[1:], stdout)
 	case "coach":
 		cmdErr = cmdCoach(opts, rest[1:], now, stdout)
+	case "mealplan":
+		cmdErr = cmdMealPlan(opts, rest[1:], now, stdout)
 	case "poster":
 		cmdErr = cmdPoster(opts, targetDate, rest[1:], stdout)
 	default:
@@ -146,10 +148,14 @@ func printUsage(w io.Writer) {
 
 子命令：
   status
-      融合 Apple Health + Journal 输出当日完整状态、营养余量、红线与冲刺进度
-  meal add --slot 早餐|午餐|晚餐|加餐|饮品 --name "..." --cal N --protein N [--time HH:MM]
+      融合 Apple Health + Journal 输出当日完整状态、营养余量、红线、餐食照片与备菜预告
+  meal add --slot 早餐|午餐|晚餐|加餐|饮品 --name "..." --cal N --protein N [--time HH:MM] [--photo <path>...] [--note "..."]
+  meal photo --id <meal-id> --add <path> [--add <path2>...] [--note "..."]
   meal remove --id <id>
   meal list
+  mealplan set [--meal "时段|菜名|简短说明"...] [--grocery "食材名|备注"...] [--bought "食材名|备注"...] [--headline "..."] [--footnote "..."] [--json-input '<json>']
+  mealplan show
+  mealplan clear
   water add <ml>
   water set <ml>
   workout set [--cardio=bool] [--stretch=bool] [--squats=bool] [--pushups=bool] [--plank=bool]
@@ -176,15 +182,16 @@ func weekdayCN(w time.Weekday) string {
 // --- 1. status ---
 
 type statusPayload struct {
-	Date      string          `json:"date"`
-	Weekday   string          `json:"weekday"`
-	Health    statusHealth    `json:"health"`
-	Nutrition statusNutrition `json:"nutrition"`
-	Water     statusWater     `json:"water"`
-	Workout   statusWorkout   `json:"workout"`
-	Body      statusBody      `json:"body"`
-	Safety    statusSafety    `json:"safety"`
-	Sprint    statusSprint    `json:"sprint"`
+	Date      string                `json:"date"`
+	Weekday   string                `json:"weekday"`
+	Health    statusHealth          `json:"health"`
+	Nutrition statusNutrition       `json:"nutrition"`
+	Water     statusWater           `json:"water"`
+	Workout   statusWorkout         `json:"workout"`
+	Body      statusBody            `json:"body"`
+	Safety    statusSafety          `json:"safety"`
+	Sprint    statusSprint          `json:"sprint"`
+	MealPlan  *journal.MealPlanHint `json:"mealPlan,omitempty"`
 }
 
 type statusHealth struct {
@@ -415,6 +422,7 @@ func cmdStatus(opts globalOpts, targetDate time.Time, stdout io.Writer) error {
 			BMI:               math.Round(sprint.BMI*10) / 10,
 			LatestWaistCm:     sprint.LatestWaistCm,
 		},
+		MealPlan: st.MealPlan,
 	}
 
 	if opts.asJSON {
@@ -459,6 +467,18 @@ func cmdStatus(opts globalOpts, targetDate time.Time, stdout io.Writer) error {
 	fmt.Fprintf(stdout, "冲刺: %.1f kg -> %.0f–%.0f kg（BMI %.1f · 距 %.0f kg 二阶段差 %.1f kg · 剩 %d 天）\n",
 		payload.Sprint.CurrentWeightKg, payload.Sprint.TargetMinKg, payload.Sprint.TargetMaxKg,
 		payload.Sprint.BMI, payload.Sprint.Phase2ThresholdKg, payload.Sprint.ToPhase2Kg, payload.Sprint.RemainingDays)
+	if payload.MealPlan != nil && !payload.MealPlan.IsEmpty() {
+		fmt.Fprintf(stdout, "预告: %d 顿待吃 · %d 项备菜\n", len(payload.MealPlan.Meals), len(payload.MealPlan.Groceries))
+	}
+	return nil
+}
+
+// stringSliceFlag collects repeatable CLI string flags (e.g. --photo, --meal).
+type stringSliceFlag []string
+
+func (s *stringSliceFlag) String() string { return strings.Join(*s, ",") }
+func (s *stringSliceFlag) Set(v string) error {
+	*s = append(*s, v)
 	return nil
 }
 
@@ -466,7 +486,7 @@ func cmdStatus(opts globalOpts, targetDate time.Time, stdout io.Writer) error {
 
 func cmdMeal(opts globalOpts, _ time.Time, args []string, now time.Time, stdout io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: halcyonctl meal <add|remove|list> [flags]")
+		return fmt.Errorf("usage: halcyonctl meal <add|photo|remove|list> [flags]")
 	}
 	switch args[0] {
 	case "add":
@@ -477,6 +497,9 @@ func cmdMeal(opts globalOpts, _ time.Time, args []string, now time.Time, stdout 
 		cal := fs.Int("cal", 0, "热量 (kcal)")
 		pro := fs.Int("protein", 0, "蛋白质 (g)")
 		loggedAt := fs.String("time", now.Format("15:04"), "记录时间 HH:MM")
+		note := fs.String("note", "", "餐食简短备注/Cindy评价")
+		var photos stringSliceFlag
+		fs.Var(&photos, "photo", "实拍照片路径（可重复）")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -496,7 +519,18 @@ func cmdMeal(opts globalOpts, _ time.Time, args []string, now time.Time, stdout 
 
 		var added journal.MealEntry
 		st, err := journal.Update(opts.journalPath, func(s *journal.Store) error {
-			added = s.Day(opts.dateStr).AddMeal(*slot, *name, *cal, *pro, *loggedAt)
+			d := s.Day(opts.dateStr)
+			m := d.AddMeal(*slot, *name, *cal, *pro, *loggedAt)
+			target := d.FindMeal(m.ID)
+			target.Note = strings.TrimSpace(*note)
+			for i, src := range photos {
+				rel, err := journal.ArchiveMealPhoto(opts.journalPath, opts.dateStr, m.ID, i+1, strings.TrimSpace(src))
+				if err != nil {
+					return err
+				}
+				target.Photos = append(target.Photos, rel)
+			}
+			added = *target
 			return nil
 		})
 		if err != nil {
@@ -513,8 +547,64 @@ func cmdMeal(opts globalOpts, _ time.Time, args []string, now time.Time, stdout 
 				"mealCount":     len(d.Meals),
 			})
 		}
-		fmt.Fprintf(stdout, "已记录 [%s] %s (%d kcal · %dg 蛋白, id=%s) — 今日累计 %d kcal / %dg\n",
-			added.Slot, added.Name, added.Calories, added.ProteinG, added.ID, d.TotalCalories(), d.TotalProtein())
+		photoTag := ""
+		if len(added.Photos) > 0 {
+			photoTag = fmt.Sprintf(" · %d 张实拍", len(added.Photos))
+		}
+		fmt.Fprintf(stdout, "已记录 [%s] %s (%d kcal · %dg 蛋白%s, id=%s) — 今日累计 %d kcal / %dg\n",
+			added.Slot, added.Name, added.Calories, added.ProteinG, photoTag, added.ID, d.TotalCalories(), d.TotalProtein())
+		return nil
+
+	case "photo":
+		fs := flag.NewFlagSet("meal photo", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		id := fs.String("id", "", "meal id")
+		note := fs.String("note", "", "更新备注")
+		var adds stringSliceFlag
+		fs.Var(&adds, "add", "追加实拍照片路径（可重复）")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if strings.TrimSpace(*id) == "" {
+			return fmt.Errorf("--id is required")
+		}
+		if len(adds) == 0 && !set["note"] {
+			return fmt.Errorf("at least one --add <path> or --note is required")
+		}
+
+		var updated journal.MealEntry
+		_, err := journal.Update(opts.journalPath, func(s *journal.Store) error {
+			m := s.Day(opts.dateStr).FindMeal(strings.TrimSpace(*id))
+			if m == nil {
+				return fmt.Errorf("meal id %q not found on %s", *id, opts.dateStr)
+			}
+			baseIdx := len(m.Photos)
+			for i, src := range adds {
+				rel, err := journal.ArchiveMealPhoto(opts.journalPath, opts.dateStr, m.ID, baseIdx+i+1, strings.TrimSpace(src))
+				if err != nil {
+					return err
+				}
+				m.Photos = append(m.Photos, rel)
+			}
+			if set["note"] {
+				m.Note = strings.TrimSpace(*note)
+			}
+			updated = *m
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if opts.asJSON {
+			return writeJSON(stdout, map[string]any{
+				"ok":   true,
+				"date": opts.dateStr,
+				"meal": updated,
+			})
+		}
+		fmt.Fprintf(stdout, "已更新 [%s] %s（现含 %d 张实拍照片）\n", updated.Slot, updated.Name, len(updated.Photos))
 		return nil
 
 	case "remove":
@@ -575,13 +665,17 @@ func cmdMeal(opts globalOpts, _ time.Time, args []string, now time.Time, stdout 
 			return nil
 		}
 		for _, m := range meals {
-			fmt.Fprintf(stdout, "- [%s] %s  %d kcal · %dg  (%s, id=%s)\n", m.Slot, m.Name, m.Calories, m.ProteinG, m.LoggedAt, m.ID)
+			extra := ""
+			if len(m.Photos) > 0 {
+				extra = fmt.Sprintf(" · %d图", len(m.Photos))
+			}
+			fmt.Fprintf(stdout, "- [%s] %s  %d kcal · %dg%s  (%s, id=%s)\n", m.Slot, m.Name, m.Calories, m.ProteinG, extra, m.LoggedAt, m.ID)
 		}
 		fmt.Fprintf(stdout, "合计: %d kcal · %dg 蛋白\n", d.TotalCalories(), d.TotalProtein())
 		return nil
 
 	default:
-		return fmt.Errorf("unknown meal subcommand %q (expected add|remove|list)", args[0])
+		return fmt.Errorf("unknown meal subcommand %q (expected add|photo|remove|list)", args[0])
 	}
 }
 
@@ -904,6 +998,210 @@ func cmdCoach(opts globalOpts, args []string, now time.Time, stdout io.Writer) e
 
 	default:
 		return fmt.Errorf("unknown coach subcommand %q (expected set|clear)", args[0])
+	}
+}
+
+// --- 7b. mealplan ---
+
+func parsePipePlannedMeal(raw string) (journal.PlannedMeal, error) {
+	parts := strings.Split(raw, "|")
+	if len(parts) < 2 {
+		return journal.PlannedMeal{}, fmt.Errorf("invalid --meal %q (expected \"时段|菜名|简短说明\")", raw)
+	}
+	pm := journal.PlannedMeal{
+		Slot:  strings.TrimSpace(parts[0]),
+		Title: strings.TrimSpace(parts[1]),
+	}
+	if len(parts) >= 3 {
+		pm.Detail = strings.TrimSpace(strings.Join(parts[2:], "|"))
+	}
+	if pm.Slot == "" || pm.Title == "" {
+		return journal.PlannedMeal{}, fmt.Errorf("invalid --meal %q: slot and title are required", raw)
+	}
+	return pm, nil
+}
+
+func parsePipeGrocery(raw string, bought bool) (journal.GroceryItem, error) {
+	parts := strings.Split(raw, "|")
+	name := strings.TrimSpace(parts[0])
+	if name == "" {
+		return journal.GroceryItem{}, fmt.Errorf("invalid grocery item %q: name is required", raw)
+	}
+	var note string
+	if len(parts) >= 2 {
+		note = strings.TrimSpace(strings.Join(parts[1:], "|"))
+	}
+	return journal.GroceryItem{
+		Name:   name,
+		Note:   note,
+		Bought: bought,
+	}, nil
+}
+
+func cmdMealPlan(opts globalOpts, args []string, now time.Time, stdout io.Writer) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: halcyonctl mealplan <set|show|clear> [flags]")
+	}
+	switch args[0] {
+	case "set":
+		fs := flag.NewFlagSet("mealplan set", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		var meals stringSliceFlag
+		var groceries stringSliceFlag
+		var boughts stringSliceFlag
+		fs.Var(&meals, "meal", "时段|菜名|简短说明（可重复）")
+		fs.Var(&groceries, "grocery", "食材名|备注（可重复）")
+		fs.Var(&boughts, "bought", "已购食材名|备注（可重复）")
+		headline := fs.String("headline", "", "顶部副标题")
+		footnote := fs.String("footnote", "", "底部轻提示")
+		jsonInput := fs.String("json-input", "", "直接传入 MealPlanHint JSON")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if len(set) == 0 {
+			return fmt.Errorf("at least one flag (--meal, --grocery, --bought, --headline, --footnote, --json-input) is required")
+		}
+
+		var nextPlan *journal.MealPlanHint
+		if set["json-input"] {
+			var parsed journal.MealPlanHint
+			if err := json.Unmarshal([]byte(*jsonInput), &parsed); err != nil {
+				return fmt.Errorf("parse --json-input: %w", err)
+			}
+			nextPlan = &parsed
+		}
+
+		var parsedMeals []journal.PlannedMeal
+		for _, m := range meals {
+			pm, err := parsePipePlannedMeal(m)
+			if err != nil {
+				return err
+			}
+			parsedMeals = append(parsedMeals, pm)
+		}
+		var parsedGroceries []journal.GroceryItem
+		for _, g := range groceries {
+			gi, err := parsePipeGrocery(g, false)
+			if err != nil {
+				return err
+			}
+			parsedGroceries = append(parsedGroceries, gi)
+		}
+		for _, b := range boughts {
+			gi, err := parsePipeGrocery(b, true)
+			if err != nil {
+				return err
+			}
+			parsedGroceries = append(parsedGroceries, gi)
+		}
+
+		st, err := journal.Update(opts.journalPath, func(s *journal.Store) error {
+			if nextPlan != nil {
+				s.MealPlan = nextPlan
+			}
+			if s.MealPlan == nil {
+				s.MealPlan = &journal.MealPlanHint{}
+			}
+			if set["meal"] {
+				s.MealPlan.Meals = parsedMeals
+			}
+			if set["grocery"] || set["bought"] {
+				s.MealPlan.Groceries = parsedGroceries
+			}
+			if set["headline"] {
+				s.MealPlan.Headline = strings.TrimSpace(*headline)
+			}
+			if set["footnote"] {
+				s.MealPlan.Footnote = strings.TrimSpace(*footnote)
+			}
+			if s.MealPlan.IsEmpty() {
+				s.MealPlan = nil
+			} else {
+				s.MealPlan.UpdatedAt = now.Format(time.RFC3339)
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if opts.asJSON {
+			return writeJSON(stdout, map[string]any{
+				"ok":       true,
+				"mealPlan": st.MealPlan,
+			})
+		}
+		if st.MealPlan == nil {
+			fmt.Fprintln(stdout, "饮食预告与备菜清单已清空")
+			return nil
+		}
+		fmt.Fprintf(stdout, "已更新饮食预告：%d 顿待吃 · %d 项备菜\n", len(st.MealPlan.Meals), len(st.MealPlan.Groceries))
+		return nil
+
+	case "show":
+		st, err := journal.Load(opts.journalPath)
+		if err != nil {
+			return err
+		}
+		if opts.asJSON {
+			return writeJSON(stdout, map[string]any{
+				"mealPlan": st.MealPlan,
+			})
+		}
+		if st.MealPlan == nil || st.MealPlan.IsEmpty() {
+			fmt.Fprintln(stdout, "暂无饮食预告与备菜清单")
+			return nil
+		}
+		if st.MealPlan.Headline != "" {
+			fmt.Fprintf(stdout, "预告主题: %s\n", st.MealPlan.Headline)
+		}
+		if len(st.MealPlan.Meals) > 0 {
+			fmt.Fprintln(stdout, "接下来吃什么:")
+			for _, m := range st.MealPlan.Meals {
+				if m.Detail != "" {
+					fmt.Fprintf(stdout, "  [%s] %s — %s\n", m.Slot, m.Title, m.Detail)
+				} else {
+					fmt.Fprintf(stdout, "  [%s] %s\n", m.Slot, m.Title)
+				}
+			}
+		}
+		if len(st.MealPlan.Groceries) > 0 {
+			fmt.Fprintln(stdout, "备菜清单:")
+			for _, g := range st.MealPlan.Groceries {
+				mark := "[ ]"
+				if g.Bought {
+					mark = "[x]"
+				}
+				if g.Note != "" {
+					fmt.Fprintf(stdout, "  %s %s（%s）\n", mark, g.Name, g.Note)
+				} else {
+					fmt.Fprintf(stdout, "  %s %s\n", mark, g.Name)
+				}
+			}
+		}
+		fmt.Fprintf(stdout, "提示: %s\n", st.MealPlan.EffectiveFootnote())
+		return nil
+
+	case "clear":
+		_, err := journal.Update(opts.journalPath, func(s *journal.Store) error {
+			s.MealPlan = nil
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if opts.asJSON {
+			return writeJSON(stdout, map[string]any{
+				"ok":       true,
+				"mealPlan": nil,
+			})
+		}
+		fmt.Fprintln(stdout, "已清空饮食预告与备菜清单")
+		return nil
+
+	default:
+		return fmt.Errorf("unknown mealplan subcommand %q (expected set|show|clear)", args[0])
 	}
 }
 

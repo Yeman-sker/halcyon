@@ -83,14 +83,59 @@ func DefaultPlan() PlanConfig {
 	}
 }
 
-// MealEntry records a single meal or supplement intake.
+// MealEntry records a single meal or supplement intake, optionally with
+// archived real-world meal photos and a brief Cindy review note.
 type MealEntry struct {
-	ID       string `json:"id"`
-	Slot     string `json:"slot"` // 早餐 / 午餐 / 晚餐 / 加餐
-	Name     string `json:"name"`
-	Calories int    `json:"calories"`
-	ProteinG int    `json:"proteinG"`
-	LoggedAt string `json:"loggedAt"` // HH:MM
+	ID       string   `json:"id"`
+	Slot     string   `json:"slot"` // 早餐 / 午餐 / 晚餐 / 加餐 / 饮品
+	Name     string   `json:"name"`
+	Calories int      `json:"calories"`
+	ProteinG int      `json:"proteinG"`
+	LoggedAt string   `json:"loggedAt"` // HH:MM
+	Photos   []string `json:"photos,omitempty"`
+	Note     string   `json:"note,omitempty"`
+}
+
+const DefaultMealPlanFootnote = "轻提示 · 到点再和 Cindy 微调"
+
+// PlannedMeal describes an upcoming meal suggestion synced from Cindy.
+type PlannedMeal struct {
+	Slot   string `json:"slot"`             // 如 "今晚" / "明早" / "明午" / "明晚"
+	Title  string `json:"title"`            // 如 "番茄虾仁老豆腐蛋锅"
+	Detail string `json:"detail,omitempty"` // 极简 1 行提示
+}
+
+// GroceryItem describes a single prep/shopping reminder toggleable in the GUI.
+type GroceryItem struct {
+	Name   string `json:"name"`             // 如 "嫩牛肉卷 / 巴沙鱼柳"
+	Note   string `json:"note,omitempty"`   // 如 "明早盒马买，当天清"
+	Bought bool   `json:"bought,omitempty"` // 支持在 GUI 点击勾选
+}
+
+// MealPlanHint stores top-level upcoming meal & grocery guidance that persists
+// across midnight rollover until updated or cleared.
+type MealPlanHint struct {
+	Headline  string        `json:"headline,omitempty"`
+	Meals     []PlannedMeal `json:"meals,omitempty"`
+	Groceries []GroceryItem `json:"groceries,omitempty"`
+	Footnote  string        `json:"footnote,omitempty"`
+	UpdatedAt string        `json:"updatedAt,omitempty"`
+}
+
+// IsEmpty reports whether the meal plan has no meals, groceries, or headline.
+func (m *MealPlanHint) IsEmpty() bool {
+	if m == nil {
+		return true
+	}
+	return len(m.Meals) == 0 && len(m.Groceries) == 0 && strings.TrimSpace(m.Headline) == ""
+}
+
+// EffectiveFootnote returns the custom footnote or the gentle default hint.
+func (m *MealPlanHint) EffectiveFootnote() string {
+	if m != nil && strings.TrimSpace(m.Footnote) != "" {
+		return strings.TrimSpace(m.Footnote)
+	}
+	return DefaultMealPlanFootnote
 }
 
 // StrengthChecklist tracks the 15-minute no-jump bedtime strength routine.
@@ -203,6 +248,16 @@ func (d *DayEntry) AddMeal(slot, name string, cal, pro int, loggedAt string) Mea
 	return m
 }
 
+// FindMeal returns a pointer to the meal matching id, or nil if absent.
+func (d *DayEntry) FindMeal(id string) *MealEntry {
+	for i := range d.Meals {
+		if d.Meals[i].ID == id {
+			return &d.Meals[i]
+		}
+	}
+	return nil
+}
+
 // RemoveMeal removes the meal matching id and reports whether one was deleted.
 func (d *DayEntry) RemoveMeal(id string) bool {
 	out := d.Meals[:0]
@@ -252,6 +307,7 @@ type Store struct {
 	Plan           PlanConfig           `json:"plan"`
 	Days           map[string]*DayEntry `json:"days"`
 	WeeklyCheckins []WeeklyCheckin      `json:"weeklyCheckins"`
+	MealPlan       *MealPlanHint        `json:"mealPlan,omitempty"`
 
 	migrated bool
 }
@@ -372,6 +428,9 @@ func (s *Store) normalize() {
 		if entry.Coach != nil && entry.Coach.IsEmpty() {
 			entry.Coach = nil
 		}
+	}
+	if s.MealPlan != nil && s.MealPlan.IsEmpty() {
+		s.MealPlan = nil
 	}
 	if len(s.WeeklyCheckins) == 0 {
 		s.WeeklyCheckins = []WeeklyCheckin{

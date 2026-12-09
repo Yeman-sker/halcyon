@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -87,6 +88,8 @@ func (a *halcyonApp) renderDrawerOverlay(c *ui.Context) {
 				a.renderDrawerStageRules(c)
 			case drawerShare:
 				a.renderDrawerShare(c)
+			case drawerMealDetail:
+				a.renderDrawerMealDetail(c)
 			}
 		})
 	})
@@ -146,8 +149,8 @@ func (a *halcyonApp) renderDrawerMeals(c *ui.Context) {
 
 		drawerSecLabel(c, "点选预设")
 		ui.Grid(c).Columns(2).Gap(8).Margin(0, 0, 18, 0).Children(func() {
-			for i := 0; i < 4 && i < len(v3MealPresets); i++ {
-				p := v3MealPresets[i]
+			for i := 0; i < 4 && i < len(journal.CampusPresets); i++ {
+				p := journal.CampusPresets[i]
 				tile := ui.ButtonBase(c.Key(fmt.Sprintf("dr-preset-%d", i))).
 					Padding(10, 12).
 					Radius(11).
@@ -161,12 +164,12 @@ func (a *halcyonApp) renderDrawerMeals(c *ui.Context) {
 				}
 				tile.Background(bg)
 				if tile.Clicked() {
-					a.addPresetMeal(p.slot, p.name, p.cal, p.pro)
+					a.addPresetMeal(p.Slot, p.Short, p.Calories, p.ProteinG)
 				}
 				tile.Children(func() {
 					ui.Column(c).Gap(3).Children(func() {
-						ui.Text(c, p.name).Font(fontSans).FontSize(12.5).FontWeight(600).TextColor(ink1).SingleLine()
-						ui.Textf(c, "%d · %dg", p.cal, p.pro).Font(fontSans).FontSize(11.5).FontFeatures("tnum").TextColor(ink3).SingleLine()
+						ui.Text(c, p.Short).Font(fontSans).FontSize(12.5).FontWeight(600).TextColor(ink1).SingleLine()
+						ui.Textf(c, "%d · %dg", p.Calories, p.ProteinG).Font(fontSans).FontSize(11.5).FontFeatures("tnum").TextColor(ink3).SingleLine()
 					})
 				})
 			}
@@ -469,5 +472,163 @@ func (a *halcyonApp) renderDrawerShare(c *ui.Context) {
 		if GhostButtonWithIcon(c.Key("share-save-btn"), "download", "保存 PNG", toneCobalt).FillWidth().Clicked() {
 			a.saveSharePoster()
 		}
+	})
+}
+
+// 9. Meal Photo Gallery & Detail Drawer
+func (a *halcyonApp) renderDrawerMealDetail(c *ui.Context) {
+	day := a.todayEntry()
+	meal := day.FindMeal(a.detailMealID)
+	if meal == nil {
+		ui.Column(c).Grow(1).Children(func() {
+			a.drawerHead(c, "餐食详情")
+			ui.Box(c).Grow(1).Center().Children(func() {
+				ui.Text(c, "该条餐食记录已不存在").Font(fontSans).FontSize(13).TextColor(ink3)
+			})
+		})
+		if GhostButton(c.Key("dr-md-close"), "关闭").FillWidth().Clicked() {
+			a.closeDrawer()
+		}
+		return
+	}
+
+	if a.detailPhotoIdx < 0 || a.detailPhotoIdx >= len(meal.Photos) {
+		a.detailPhotoIdx = 0
+	}
+
+	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
+		a.drawerHead(c, "餐食详情")
+
+		// Slot pill + time + Meal Name + Macro chips
+		ui.Column(c).Gap(8).Margin(0, 0, 14, 0).Children(func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Padding(3, 9).Radius(6).Background(colCobaltSoft).Children(func() {
+					ui.Text(c, meal.Slot).Font(fontSans).FontSize(11).FontWeight(600).TextColor(colCobalt).SingleLine()
+				})
+				ui.Text(c, meal.LoggedAt).Font(fontSans).FontSize(12).FontFeatures("tnum").TextColor(ink3).SingleLine()
+			})
+			ui.Text(c, meal.Name).Font(fontSans).FontSize(17).FontWeight(600).LetterSpacing(-0.3).TextColor(ink1)
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Row(c).Padding(4, 10).Radius(8).Background(colWell).Gap(5).AlignItems(ui.Center).Children(func() {
+					DuotoneIcon(c, "flame", 13, toneSlate)
+					ui.Textf(c, "%d kcal", meal.Calories).Font(fontSans).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(ink1).SingleLine()
+				})
+				ui.Row(c).Padding(4, 10).Radius(8).Background(colWell).Gap(5).AlignItems(ui.Center).Children(func() {
+					DuotoneIcon(c, "egg", 13, toneCobalt)
+					ui.Textf(c, "%d g 蛋白", meal.ProteinG).Font(fontSans).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(colCobalt).SingleLine()
+				})
+			})
+		})
+
+		// High-res aspect-preserving meal photo gallery
+		if len(meal.Photos) > 0 {
+			activeRef := meal.Photos[a.detailPhotoIdx]
+			ui.Box(c.Key("md-hero-frame")).
+				FillWidth().
+				Height(248).
+				Radius(12).
+				Background(ui.RGBA(25, 28, 36, 0.032)).
+				Border(1, colLine).
+				Center().
+				Clip().
+				Children(func() {
+					if bm, w, h, ok := loadMealPhotoBitmap(a.journalPath, activeRef, photoFull); ok {
+						fw, fh := fitContain(w, h, 314, 236)
+						ui.Image(c.Key(fmt.Sprintf("md-full-%d", a.detailPhotoIdx)), bm).
+							Size(fw, fh).
+							Radius(8)
+					} else {
+						ui.Text(c, "照片文件暂不可读").Font(fontSans).FontSize(12).TextColor(ink3)
+					}
+				})
+
+			// Multi-photo thumbnail switcher strip
+			if len(meal.Photos) > 1 {
+				ui.Row(c).Gap(8).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+					for i, ref := range meal.Photos {
+						idx := i
+						selected := idx == a.detailPhotoIdx
+						bdrCol := colLine
+						bdrW := float32(1)
+						if selected {
+							bdrCol = colCobalt
+							bdrW = 2
+						}
+						btn := ui.ButtonBase(c.Key(fmt.Sprintf("md-thumb-%d", idx))).
+							Size(52, 52).
+							Radius(9).
+							Border(bdrW, bdrCol).
+							Center().
+							Clip().
+							Cursor(ui.CursorPointer).
+							Label(fmt.Sprintf("查看第 %d 张照片", idx+1))
+						if btn.Clicked() {
+							a.detailPhotoIdx = idx
+						}
+						btn.Children(func() {
+							if bm, _, _, ok := loadMealPhotoBitmap(a.journalPath, ref, photoThumb); ok {
+								ui.Image(c, bm).Size(48, 48).Radius(7)
+							}
+						})
+					}
+					ui.Textf(c, "%d / %d", a.detailPhotoIdx+1, len(meal.Photos)).
+						Font(fontSans).FontSize(11).FontFeatures("tnum").TextColor(ink3).Margin(0, 0, 0, 4).SingleLine()
+				})
+			}
+		} else {
+			ui.Box(c).
+				FillWidth().
+				Height(156).
+				Radius(12).
+				Background(colWell).
+				Border(1, colLine).
+				Center().
+				Children(func() {
+					ui.Column(c).AlignItems(ui.Center).Gap(8).Children(func() {
+						DuotoneIcon(c, "utensils", 22, toneMuted)
+						ui.Text(c, "暂无实拍照片 · 发餐照给 Cindy 可自动归档").Font(fontSans).FontSize(11.5).TextColor(ink3).SingleLine()
+					})
+				})
+		}
+
+		// Optional Cindy review note
+		if note := strings.TrimSpace(meal.Note); note != "" {
+			ui.Column(c).
+				FillWidth().
+				Margin(14, 0, 0, 0).
+				Padding(10, 12).
+				Radius(10).
+				Background(ui.RGBA(74, 120, 212, 0.055)).
+				BorderWidth(0, 0, 0, 2.5).
+				BorderColor(ui.RGBA(74, 120, 212, 0.45)).
+				Gap(4).
+				Children(func() {
+					ui.Text(c, "Cindy 简评").Font(fontSans).FontSize(11).FontWeight(600).TextColor(colCobalt).SingleLine()
+					ui.Text(c, note).Font(fontSans).FontSize(12.5).LineHeight(1.5).TextColor(ink2)
+				})
+		}
+	})
+
+	// Bottom delete button
+	delBtn := ui.ButtonBase(c.Key("dr-md-delete")).
+		FillWidth().
+		Padding(8, 12).
+		Radius(radiusBtn).
+		Border(1, colDangerLine).
+		Gap(6).
+		Center().
+		Cursor(ui.CursorPointer)
+	delBg := colDangerSoft
+	if delBtn.Hovered() {
+		delBg = ui.RGBA(207, 76, 67, 0.14)
+	}
+	delBtn.Background(delBtn.AnimateColor("bg", delBg, ui.Animation{Duration: 130 * time.Millisecond}))
+	if delBtn.Clicked() {
+		a.deleteMeal(meal.ID)
+		a.closeDrawer()
+	}
+	delBtn.Children(func() {
+		AnimatedKubaiIcon(c.Key("ic"), "trash", 14, toneDanger, iconAnimOpt{Trigger: delBtn.Hovered()})
+		ui.Text(c, "删除这顿记录").Font(fontSans).FontSize(12).FontWeight(500).TextColor(colDanger).SingleLine()
 	})
 }
